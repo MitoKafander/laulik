@@ -1,5 +1,5 @@
 // Laulik offline cache. Bump VERSION when the app shell changes so phones drop the old copy.
-const VERSION = 'laulik-2026-12-11b';
+const VERSION = 'laulik-2026-12-11d';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
