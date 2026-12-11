@@ -70,6 +70,8 @@ button,input,textarea{font:inherit;color:inherit}
 .tagadd{display:flex;gap:8px}.tagadd .field{flex:1;min-width:0}
 .filters{display:flex;gap:6px;overflow-x:auto;margin:-4px -16px 0;padding:2px 16px 4px;scrollbar-width:none}
 .filters button{flex:0 0 auto;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:999px;background:var(--surface);font-size:16px;cursor:pointer;white-space:nowrap}
+.filters .note{white-space:normal;margin:2px 0 4px}
+.filters .note svg{width:17px;height:17px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .filters button small{color:var(--muted);font-size:12px;margin-left:5px;font-variant-numeric:tabular-nums}
 .filters button[aria-pressed="true"]{background:var(--chord);border-color:var(--chord);color:var(--on-chord)}
 .filters button[aria-pressed="true"] small{color:inherit}
@@ -1059,7 +1061,8 @@ $('#tagNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault
 function renderFilters(){
   const used=tagsInUse(),box=$('#filters');box.textContent='';
   if(data.tagFilter&&!used.has(data.tagFilter))data.tagFilter=null;
-  box.hidden=!used.size;if(!used.size)return;
+  box.hidden=false;
+  if(!used.size){const n=el('p','note','No marks yet. Open a song, tap ');const i=el('span');i.innerHTML=TAG_ICON;n.append(i,' at the top right and pick ⭐, 🔥, a colour or your own. Then tap a mark here to see those songs.');box.append(n);return;}
   const chip=(label,val,count)=>{const b=el('button',null,label);b.type='button';b.setAttribute('aria-pressed',String((data.tagFilter||null)===val));
     if(count!=null)b.append(el('small',null,String(count)));
     b.addEventListener('click',()=>{data.tagFilter=data.tagFilter===val?null:val;save();renderLibrary();});box.append(b);};
