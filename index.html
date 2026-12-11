@@ -60,6 +60,20 @@ button,input,textarea{font:inherit;color:inherit}
 .iconbtn{display:inline-flex;align-items:center;gap:2px;min-height:42px;padding:0 10px 0 4px;border:0;border-radius:10px;background:transparent;font-weight:700;cursor:pointer;flex:0 0 auto}
 .iconbtn:hover{background:var(--chord-wash)}
 .iconbtn svg{width:22px;height:22px}
+.iconbtn.tagbtn{padding:0 8px;color:var(--muted);max-width:42%;font-weight:400}
+.tagbtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.tagbtn .tg{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:18px;line-height:1.2;color:var(--ink)}
+.tagpick{display:flex;flex-wrap:wrap;gap:8px}
+.tagpick button{min-width:50px;min-height:50px;padding:0 10px;border:1px solid var(--rule);border-radius:12px;background:transparent;font-size:24px;line-height:1;cursor:pointer}
+.tagpick button.word{font-size:15px;font-weight:700}
+.tagpick button[aria-pressed="true"]{background:var(--chord-wash);border-color:var(--chord);box-shadow:inset 0 0 0 1.5px var(--chord)}
+.tagadd{display:flex;gap:8px}.tagadd .field{flex:1;min-width:0}
+.filters{display:flex;gap:6px;overflow-x:auto;margin:-4px -16px 0;padding:2px 16px 4px;scrollbar-width:none}
+.filters button{flex:0 0 auto;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:999px;background:var(--surface);font-size:16px;cursor:pointer;white-space:nowrap}
+.filters button small{color:var(--muted);font-size:12px;margin-left:5px;font-variant-numeric:tabular-nums}
+.filters button[aria-pressed="true"]{background:var(--chord);border-color:var(--chord);color:var(--on-chord)}
+.filters button[aria-pressed="true"] small{color:inherit}
+.marks{margin-right:.4em;font-weight:400;letter-spacing:.08em}
 .rtitle{min-width:0;flex:1}
 .rtitle b{display:block;font-family:var(--f-display);font-weight:700;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rtitle span{display:block;color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -203,6 +217,7 @@ label.btn{display:inline-flex;align-items:center}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Songs
     </button>
     <div class="rtitle"><b id="rTitle"></b><span id="rSub"></span></div>
+    <button id="tagBtn" class="iconbtn tagbtn" type="button" aria-haspopup="dialog" aria-label="Add a mark"><span id="tagShow"></span></button>
   </header>
   <div class="sheetwrap">
     <main id="sheet" aria-label="Song"></main>
@@ -225,7 +240,8 @@ label.btn{display:inline-flex;align-items:center}
       <h1 class="brand">Laulik</h1>
       <p class="tag">Your songs, with the chords above the words.</p>
     </header>
-    <input id="q" class="field" type="search" placeholder="Search songs or artists" autocomplete="off" aria-label="Search songs">
+    <input id="q" class="field" type="search" placeholder="Search songs, artists or marks" autocomplete="off" aria-label="Search songs">
+    <div id="filters" class="filters" role="group" aria-label="Show songs with this mark" hidden></div>
     <ul id="list" class="list"></ul>
     <button id="addBtn" class="btn primary wide" type="button">Add a song</button>
     <section id="addPanel" class="addp" hidden aria-labelledby="addTitle">
@@ -295,6 +311,16 @@ The words go under the chords"></textarea>
       <button id="delBtn" class="btn danger" type="button">Delete this song</button>
       <div id="delConfirm" class="confirm" hidden><span class="note">Delete it for good?</span><button id="delYes" class="btn danger" type="button">Delete</button><button id="delNo" class="btn" type="button">Keep</button></div>
     </div>
+  </div>
+</section>
+
+<section id="tagPanel" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="tagTitle">
+  <div class="panel-inner">
+    <div class="grab"></div>
+    <div class="phead"><h2 id="tagTitle">Marks</h2><button class="close" type="button" data-close>Done</button></div>
+    <p class="note">Tap to mark this song; tap again to take the mark off. In the song list, tap a mark or type it in the search to see those songs.</p>
+    <div id="tagPick" class="tagpick"></div>
+    <div class="tagadd"><input id="tagNew" class="field" maxlength="16" placeholder="Your own: any emoji or word" autocomplete="off" aria-label="New mark"><button id="tagAdd" class="btn" type="button">Add</button></div>
   </div>
 </section>
 
@@ -800,6 +826,7 @@ function updateChrome(){
   if(best.c===cur.c){btn.textContent='This capo already gives the easiest shapes';btn.setAttribute('aria-disabled','true');}
   else{btn.textContent=best.c?`Easiest: capo ${best.c}, play ${pretty(keyName(mod(sound-best.c),cur.keyMinor))} shapes`:`Easiest: no capo, play ${sName} shapes`;btn.removeAttribute('aria-disabled');btn.dataset.capo=best.c;}
   $('#delWrap').hidden=cur.sample||!!cur.stub;$('#delConfirm').hidden=true;$('#delBtn').hidden=false;
+  updateTags();
   updatePlay();
 }
 function bestCapo(){
@@ -867,8 +894,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ================= panels ================= */
 function openPanel(id){closePanels();$('#scrim').hidden=false;$(id).hidden=false;const f=$(id).querySelector('[data-close]');if(f)f.focus();}
-function closePanels(){$('#scrim').hidden=true;$('#tools').hidden=true;$('#chordPanel').hidden=true;}
-function anyPanel(){return !$('#tools').hidden||!$('#chordPanel').hidden;}
+function closePanels(){$('#scrim').hidden=true;$('#tools').hidden=true;$('#chordPanel').hidden=true;$('#tagPanel').hidden=true;}
+function anyPanel(){return !$('#tools').hidden||!$('#chordPanel').hidden||!$('#tagPanel').hidden;}
 $('#scrim').addEventListener('click',closePanels);
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
 function openChord(raw){
@@ -927,21 +954,24 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ================= library ================= */
-const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\uFE0F/g,'').toLowerCase();
 const rank=s=>s.sample?3:s.stub?(s.found?1:4):0;
 function show(v){
   $('#reader').hidden=v!=='reader';$('#library').hidden=v!=='library';
   if(v==='library'){stopAuto();releaseWake();renderLibrary();}
 }
 function renderLibrary(){
+  renderFilters();
   const q=fold($('#q').value.trim()),list=$('#list');list.textContent='';
   const rows=allSongs().map(s=>({s,p:parsedOf(s)}))
-    .filter(({p})=>!q||fold((p.meta.title||'')+' '+(p.meta.artist||'')).includes(q))
+    .filter(({s})=>!data.tagFilter||tagsOf(s.id).includes(data.tagFilter))
+    .filter(({s,p})=>{if(!q)return true;const hay=fold((p.meta.title||'')+' '+(p.meta.artist||'')+' '+tagsOf(s.id).join(' '));return q.split(/\s+/).every(w=>hay.includes(w));})
     .sort((a,b)=>((data.per[b.s.id]||{}).opened||0)-((data.per[a.s.id]||{}).opened||0)||rank(a.s)-rank(b.s)||(a.p.meta.title||'').localeCompare(b.p.meta.title||''));
-  if(!rows.length){list.append(el('li','empty',q?`No songs match “${$('#q').value.trim()}”.`:'No songs yet. Add your first one below.'));return;}
+  if(!rows.length){list.append(el('li','empty',q?`No ${data.tagFilter?data.tagFilter+' ':''}songs match “${$('#q').value.trim()}”.`:'No songs yet. Add your first one below.'));return;}
   for(const {s,p} of rows){
     const li=el('li'),b=el('button','item');b.type='button';
     const t=el('b',null,p.meta.title||'Untitled song');
+    const mk=tagsOf(s.id);if(mk.length)t.prepend(el('span','marks',mk.join(' ')));
     const badge=s.sample?'Example':s.stub?(s.found?(s.chords?'Chords only':'Link only'):'No sheet found'):'';
     if(badge)t.append(el('span','ex',badge));
     const k=songKey(p);const chords=rawChords(p).slice(0,4).map(r=>{const v=chordView(r,0,0,prefersFlats(k.root,k.minor));return v?pretty(v.name):r;});
@@ -1007,6 +1037,35 @@ $('#aSave').addEventListener('click',()=>{
   if(data.per[id]){delete data.per[id].c;data.per[id].dur=dur;}
   save();resetAdd();openSong(id);
 });
+
+/* ================= marks: emoji, colours, flags or words on a song; filter and search by them ================= */
+const PRESET_TAGS=['⭐','❤️','🔥','🎸','🎤','🏕️','🎄','👶','📚','🔴','🟠','🟡','🟢','🔵','🟣','🚩'];
+const TAG_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.6 8.6-8.7 8.7z"/><circle cx="8" cy="8" r="1.6"/></svg>';
+function tagsOf(id){const p=data.per[id];return (p&&Array.isArray(p.tags))?p.tags:[];}
+function tagsInUse(){const n=new Map();for(const s of allSongs())for(const t of tagsOf(s.id))n.set(t,(n.get(t)||0)+1);return n;}
+const isWord=t=>/[A-Za-z0-9À-ž]/.test(t);
+function setTag(t,on){const p=data.per[cur.id]||(data.per[cur.id]={});const a=tagsOf(cur.id).filter(x=>x!==t);if(on)a.push(t);if(a.length)p.tags=a;else delete p.tags;save();}
+function renderTagPick(){
+  const box=$('#tagPick'),mine=tagsOf(cur.id);box.textContent='';
+  const list=[...PRESET_TAGS];for(const t of tagsInUse().keys())if(!list.includes(t))list.push(t);
+  for(const t of list){const b=el('button',isWord(t)?'word':null,t);b.type='button';b.setAttribute('aria-pressed',String(mine.includes(t)));
+    b.addEventListener('click',()=>{setTag(t,!tagsOf(cur.id).includes(t));renderTagPick();updateTags();});box.append(b);}
+}
+function updateTags(){const m=tagsOf(cur.id),sh=$('#tagShow');if(m.length){sh.className='tg';sh.textContent=m.join(' ');}else{sh.className='';sh.innerHTML=TAG_ICON;}$('#tagBtn').setAttribute('aria-label',m.length?'Marks: '+m.join(' '):'Add a mark');}
+function addOwnTag(){const v=$('#tagNew').value.trim().slice(0,16);if(!v)return;setTag(v,true);$('#tagNew').value='';renderTagPick();updateTags();}
+$('#tagBtn').addEventListener('click',()=>{renderTagPick();openPanel('#tagPanel');});
+$('#tagAdd').addEventListener('click',addOwnTag);
+$('#tagNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addOwnTag();}});
+function renderFilters(){
+  const used=tagsInUse(),box=$('#filters');box.textContent='';
+  if(data.tagFilter&&!used.has(data.tagFilter))data.tagFilter=null;
+  box.hidden=!used.size;if(!used.size)return;
+  const chip=(label,val,count)=>{const b=el('button',null,label);b.type='button';b.setAttribute('aria-pressed',String((data.tagFilter||null)===val));
+    if(count!=null)b.append(el('small',null,String(count)));
+    b.addEventListener('click',()=>{data.tagFilter=data.tagFilter===val?null:val;save();renderLibrary();});box.append(b);};
+  chip('All songs',null,null);
+  for(const [t,n] of [...used].sort((a,b)=>b[1]-a[1]))chip(t,t,n);
+}
 
 /* ================= backup: copy or file out, paste or file in ================= */
 const songWord=n=>n+' song'+(n===1?'':'s');
