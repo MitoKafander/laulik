@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laulik</title>
+<meta name="description" content="Guitar songbook: chords above the words, transpose, capo and auto-scroll.">
+<meta name="theme-color" content="#EDF1EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1210" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Laulik">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Barlow+Semi+Condensed:wght@600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+/* Layout: one-screen phone app. Reader = slim header, full-height song sheet with tap zones, thumb dock at the bottom.
+   Library = one column list. Chords sit above their syllable and wrap together with the words. */
+:root{
+  --bg:#EDF1EE;
+  --surface:#FAFCFA;
+  --ink:#16201A;
+  --muted:#56635B;
+  --rule:#D2DAD5;
+  --chord:#1C42C2;
+  --chord-wash:rgba(28,66,194,.11);
+  --on-chord:#FFFFFF;
+  --scrim:rgba(14,20,16,.42);
+  --danger:#B3261E;
+  --f-display:"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --f-body:"Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-chord:"Barlow Semi Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+  --f-mono:ui-monospace, Menlo, Consolas, monospace;
+  --scale:1;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1210; --surface:#161C18; --ink:#E5EBE7; --muted:#9AA69F; --rule:#28312C;
+    --chord:#94ACFF; --chord-wash:rgba(148,172,255,.15); --on-chord:#0E1210; --scrim:rgba(0,0,0,.6); --danger:#FF8F86;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1210; --surface:#161C18; --ink:#E5EBE7; --muted:#9AA69F; --rule:#28312C;
+  --chord:#94ACFF; --chord-wash:rgba(148,172,255,.15); --on-chord:#0E1210; --scrim:rgba(0,0,0,.6); --danger:#FF8F86;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.45;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--chord);outline-offset:2px}
+.view{height:100%}
+
+/* ---------- reader ---------- */
+#reader{display:flex;flex-direction:column}
+.rhead{display:flex;align-items:center;gap:8px;padding:6px 16px 6px 8px;border-bottom:1px solid var(--rule);background:var(--bg)}
+.iconbtn{display:inline-flex;align-items:center;gap:2px;min-height:42px;padding:0 10px 0 4px;border:0;border-radius:10px;background:transparent;font-weight:700;cursor:pointer;flex:0 0 auto}
+.iconbtn:hover{background:var(--chord-wash)}
+.iconbtn svg{width:22px;height:22px}
+.rtitle{min-width:0;flex:1}
+.rtitle b{display:block;font-family:var(--f-display);font-weight:700;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtitle span{display:block;color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+
+.sheetwrap{position:relative;flex:1;min-height:0}
+#sheet{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 20px;font-size:calc(19px * var(--scale));line-height:1.3;cursor:pointer;overscroll-behavior:contain;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.zone{position:absolute;left:0;right:0;top:0;height:22%;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;padding-top:6px}
+.zone span{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--bg);border:1px solid var(--rule);border-radius:999px;padding:2px 10px}
+.zone.pulse{animation:pulse .6s ease-out}
+@keyframes pulse{from{background:var(--chord-wash)}to{background:transparent}}
+
+.song-head{padding-block:22px 12px;cursor:default}
+.song-head h1{font-family:var(--f-display);font-weight:800;font-size:clamp(1.7rem,7.2vw,2.5rem);line-height:1.04;margin:0;text-wrap:balance;letter-spacing:-.015em}
+.sa{margin:.4em 0 0;color:var(--muted);font-size:.78em}
+.sm{display:flex;flex-wrap:wrap;gap:6px;margin:.9em 0 0;font-size:13px;line-height:1.4}
+.chip{border:1px solid var(--rule);border-radius:999px;padding:2px 9px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chip.k{color:var(--chord);border-color:transparent;background:var(--chord-wash);font-weight:700}
+.strip{display:flex;gap:8px;overflow-x:auto;margin:14px -20px 0;padding:2px 20px 8px;scrollbar-width:thin}
+.card{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 4px 6px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);cursor:pointer}
+.card svg{width:62px;height:auto;display:block}
+.card span{font-family:var(--f-chord);font-weight:700;font-size:17px;line-height:1.1;color:var(--chord)}
+.hint{margin:10px 0 0;font-size:13px;line-height:1.45;color:var(--muted);max-width:46ch}
+.nochords{margin-top:14px;padding:12px 14px;border:1px dashed var(--chord);border-radius:12px;background:var(--chord-wash);display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.4;cursor:default}
+.nochords p{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+a.btn.primary{color:var(--on-chord)}
+
+.song-body{display:flex;flex-direction:column;gap:.4em;padding-bottom:1em}
+.ln{min-width:0}
+.ln.plain{white-space:pre-wrap}
+.ln.cl{display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:.3em;row-gap:.2em}
+.w{display:inline-flex;align-items:flex-end}
+.seg{display:inline-flex;flex-direction:column}
+.c{min-height:1.15em;line-height:1.15;padding-right:.32em;white-space:nowrap;font-family:var(--f-chord);font-weight:700;font-size:1.2em;color:var(--chord)}
+.l{white-space:pre}
+.ch{all:unset;cursor:pointer;color:var(--chord);border-radius:4px;padding:0 1px}
+.ch:hover{background:var(--chord-wash)}
+.ch:focus-visible{outline:2px solid var(--chord)}
+.ln.chordrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2em .65em;font-family:var(--f-chord);font-weight:700;font-size:1.2em;color:var(--chord)}
+.bar{color:var(--muted);font-weight:600}
+.lab{margin-top:.75em;font-size:.6em;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.chorus{padding-left:1em}
+.gap{height:.45em}
+.tabln{font-family:var(--f-mono);font-size:.68em;white-space:pre;overflow-x:auto}
+.flash{animation:flash 1.5s ease-out}
+@keyframes flash{0%{background:var(--chord-wash);box-shadow:0 0 0 .3em var(--chord-wash)}100%{background:transparent;box-shadow:0 0 0 .3em transparent}}
+.tail{height:58%;min-height:240px;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:2.2em;color:var(--muted);font-size:14px;cursor:default}
+
+.dock{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.1fr;gap:6px;padding:8px 16px 10px;border-top:1px solid var(--rule);background:var(--bg)}
+.db{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;min-width:0;padding:4px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);font-weight:700;font-size:14px;line-height:1.15;cursor:pointer}
+.db small{font-weight:400;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.db.play{background:var(--chord);border-color:var(--chord);color:var(--on-chord)}
+.db.play small{color:inherit;opacity:.85}
+.db .pl{display:flex;align-items:center;gap:6px}
+.db .pl svg{width:16px;height:16px}
+.db:active{transform:translateY(1px)}
+
+/* ---------- panels ---------- */
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:10}
+.panel{position:fixed;left:0;right:0;bottom:0;z-index:11;max-height:84%;overflow-y:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px var(--scrim)}
+.panel-inner{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--rule);margin:0 auto}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.phead h2{font-family:var(--f-display);font-weight:800;font-size:1.3rem;margin:0}
+.close{min-height:40px;padding:0 14px;border:1px solid var(--rule);border-radius:999px;background:transparent;font-weight:700;cursor:pointer}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px}
+.rowlab{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.stepper{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.stepper button{min-height:50px;border:0;background:transparent;font-size:22px;font-weight:700;cursor:pointer}
+.stepper button.sm{font-size:15px}
+.stepper button:hover{background:var(--chord-wash)}
+.stepper output{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.stepper output small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.seg3 button{min-height:46px;border:0;background:transparent;cursor:pointer;font-weight:700;font-size:14px}
+.seg3 button+button{border-left:1px solid var(--rule)}
+.seg3 button[aria-pressed="true"]{background:var(--chord);color:var(--on-chord)}
+.note{font-size:13px;line-height:1.45;color:var(--muted);margin:0}
+.suggest{border:1px dashed var(--chord);background:var(--chord-wash);color:var(--chord);border-radius:12px;min-height:46px;font-weight:700;cursor:pointer;padding:6px 12px}
+.suggest[aria-disabled="true"]{border-style:solid;border-color:var(--rule);background:transparent;color:var(--muted);cursor:default;font-weight:400}
+.btn{min-height:46px;padding:0 18px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);font-weight:700;cursor:pointer}
+.btn.primary{background:var(--chord);border-color:var(--chord);color:var(--on-chord)}
+.btn.danger{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn.wide{width:100%}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cpname{font-family:var(--f-chord)!important;font-weight:700!important;font-size:2.4rem!important;color:var(--chord);line-height:1}
+.cpbody{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.cpdg svg{width:170px;height:auto;display:block}
+.cpinfo{flex:1;min-width:160px;display:flex;flex-direction:column;gap:8px;padding-top:8px}
+
+.dg-fret,.dg-str{stroke:var(--muted);stroke-width:1}
+.dg-str{stroke-width:1.2}
+.dg-nut{fill:var(--ink)}
+.dg-dot{fill:var(--chord)}
+.dg-o{fill:none;stroke:var(--muted);stroke-width:1.4}
+.dg-x,.dg-fr{fill:var(--muted);font-family:var(--f-body);font-weight:700;font-size:12px}
+
+/* ---------- library ---------- */
+#library{overflow-y:auto}
+.lib{max-width:640px;margin:0 auto;padding:28px 16px 56px;display:flex;flex-direction:column;gap:14px}
+.brand{font-family:var(--f-display);font-weight:800;font-size:2.7rem;letter-spacing:-.025em;margin:0;line-height:1}
+.tag{color:var(--muted);margin:.45em 0 0}
+.field{width:100%;box-sizing:border-box;min-height:46px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:0 14px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;padding:13px 4px;border:0;border-bottom:1px solid var(--rule);background:transparent;cursor:pointer}
+.item:hover{background:var(--chord-wash)}
+.item b{font-family:var(--f-display);font-weight:700;font-size:1.08rem;line-height:1.25}
+.item .by{color:var(--muted);font-size:.88rem}
+.item .ks{grid-row:1 / span 2;grid-column:2;align-self:center;font-family:var(--f-chord);font-weight:700;color:var(--chord);font-size:1.02rem;text-align:right;white-space:nowrap}
+.ex{display:inline-block;font-family:var(--f-body);font-weight:400;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);border:1px solid var(--rule);border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:3px}
+.empty{color:var(--muted);padding:14px 4px;margin:0}
+.addp{display:flex;flex-direction:column;gap:10px;border:1px solid var(--rule);border-radius:16px;background:var(--surface);padding:16px}
+.addp h2{font-family:var(--f-display);font-weight:800;font-size:1.3rem;margin:0}
+.fl{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}
+textarea.field{min-height:200px;padding:10px 12px;font-family:var(--f-mono);font-size:13px;line-height:1.4;resize:vertical}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.preview{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;max-height:280px;overflow:auto;font-size:16px;line-height:1.3;background:var(--bg)}
+.err{color:var(--danger);margin:0;font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.soon{font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+.bk{border:1px solid var(--rule);border-radius:16px;background:var(--surface);padding:0 16px}
+.bk summary{font-family:var(--f-display);font-weight:700;font-size:1.05rem;padding:14px 0;cursor:pointer}
+.bkin{display:flex;flex-direction:column;gap:10px;padding-bottom:16px}
+.bkin textarea.field{min-height:110px}
+label.btn{display:inline-flex;align-items:center}
+
+@media (prefers-reduced-motion: reduce){ .flash,.zone.pulse{animation:none} .db:active{transform:none} }
+</style>
+<style>
+/* app shell: the claude.ai artifact frame supplied these; a standalone page needs them itself */
+[hidden]{display:none!important}
+.dock{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.lib{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}
+</style>
+</head>
+<body>
+<div id="reader" class="view">
+  <header class="rhead">
+    <button id="toLib" class="iconbtn" type="button" aria-label="All songs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Songs
+    </button>
+    <div class="rtitle"><b id="rTitle"></b><span id="rSub"></span></div>
+  </header>
+  <div class="sheetwrap">
+    <main id="sheet" aria-label="Song"></main>
+    <div id="zone" class="zone" aria-hidden="true"><span id="zoneLbl">Tap here to go back</span></div>
+  </div>
+  <nav class="dock" aria-label="Playing controls">
+    <button id="playBtn" class="db play" type="button" aria-pressed="false">
+      <span class="pl"><svg id="playIcon" viewBox="0 0 16 16" aria-hidden="true"></svg><span id="playLbl">Auto-scroll</span></span>
+      <small id="playSub"></small>
+    </button>
+    <button id="slower" class="db" type="button">Slower<small>+10 s</small></button>
+    <button id="faster" class="db" type="button">Faster<small>−10 s</small></button>
+    <button id="keyBtn" class="db" type="button" aria-haspopup="dialog"><span id="keyLbl">Key</span><small id="keySub"></small></button>
+  </nav>
+</div>
+
+<div id="library" class="view" hidden>
+  <div class="lib">
+    <header>
+      <h1 class="brand">Laulik</h1>
+      <p class="tag">Your songs, with the chords above the words.</p>
+    </header>
+    <input id="q" class="field" type="search" placeholder="Search songs or artists" autocomplete="off" aria-label="Search songs">
+    <ul id="list" class="list"></ul>
+    <button id="addBtn" class="btn primary wide" type="button">Add a song</button>
+    <section id="addPanel" class="addp" hidden aria-labelledby="addTitle">
+      <h2 id="addTitle">Add a song</h2>
+      <p class="note">Copy a song from any chord site, with the chords on their own lines above the words, and paste it here. Chords in brackets like [G] work too. Songs you add are saved in this browser only, so back them up now and then (at the bottom of this page).</p>
+      <div>
+        <label class="fl" for="paste">Song text</label>
+        <textarea id="paste" class="field" spellcheck="false" placeholder="Paste here, for example:
+
+      G            C
+The words go under the chords"></textarea>
+      </div>
+      <div class="fields">
+        <div><label class="fl" for="nTitle">Title</label><input id="nTitle" class="field" autocomplete="off"></div>
+        <div><label class="fl" for="nArtist">Artist</label><input id="nArtist" class="field" autocomplete="off"></div>
+        <div><label class="fl" for="nDur">Song length</label><input id="nDur" class="field" value="3:30" inputmode="numeric" autocomplete="off"></div>
+      </div>
+      <p id="aSum" class="note"></p>
+      <div id="aPrev" class="preview" hidden></div>
+      <p id="aErr" class="err" hidden></p>
+      <div class="actions">
+        <button id="aSave" class="btn primary" type="button">Save and open</button>
+        <button id="aCancel" class="btn" type="button">Cancel</button>
+      </div>
+    </section>
+    <details class="bk">
+      <summary>Back up or move your songs</summary>
+      <div class="bkin">
+        <p class="note">Songs you add are kept in this browser only. A backup keeps them safe and moves them to another phone, browser or the Laulik app.</p>
+        <div class="actions">
+          <button id="bkCopy" class="btn" type="button">Copy backup</button>
+          <button id="bkSave" class="btn" type="button">Save backup file</button>
+        </div>
+        <div>
+          <label class="fl" for="bkText">Backup text</label>
+          <textarea id="bkText" class="field" spellcheck="false" placeholder="To restore, paste a backup here"></textarea>
+        </div>
+        <div class="actions">
+          <button id="bkRestore" class="btn primary" type="button">Restore from the box</button>
+          <label class="btn" for="bkFile">Restore from a file</label>
+          <input id="bkFile" type="file" accept=".json,application/json,text/plain" hidden>
+        </div>
+        <p id="bkMsg" class="note" role="status"></p>
+      </div>
+    </details>
+    <p class="soon"><b>Not built yet:</b> sharing a page from your phone's browser straight into Laulik, importing from a link, and finding a song by name with AI. Listening features come after those.</p>
+  </div>
+</div>
+
+<div id="scrim" class="scrim" hidden></div>
+
+<section id="tools" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="toolsTitle">
+  <div class="panel-inner">
+    <div class="grab"></div>
+    <div class="phead"><h2 id="toolsTitle">Key and chords</h2><button class="close" type="button" data-close>Done</button></div>
+    <div class="row"><span class="rowlab">Transpose</span>
+      <div class="stepper"><button id="tDown" type="button" aria-label="Transpose down a semitone">−</button><output id="tVal"></output><button id="tUp" type="button" aria-label="Transpose up a semitone">+</button></div></div>
+    <div class="row"><span class="rowlab">Capo</span>
+      <div class="stepper"><button id="cDown" type="button" aria-label="Move capo down a fret">−</button><output id="cVal"></output><button id="cUp" type="button" aria-label="Move capo up a fret">+</button></div></div>
+    <button id="best" class="suggest" type="button"></button>
+    <div class="row"><span class="rowlab">Simplify</span>
+      <div class="seg3" role="group" aria-label="Simplify chords"><button type="button" data-lvl="0">Original</button><button type="button" data-lvl="1">Simpler</button><button type="button" data-lvl="2">Basic</button></div></div>
+    <p id="lvlNote" class="note"></p>
+    <div class="row"><span class="rowlab">Text size</span>
+      <div class="stepper"><button id="zDown" class="sm" type="button" aria-label="Smaller text">A−</button><output id="zVal"></output><button id="zUp" class="sm" type="button" aria-label="Larger text">A+</button></div></div>
+    <div id="delWrap" hidden>
+      <button id="delBtn" class="btn danger" type="button">Delete this song</button>
+      <div id="delConfirm" class="confirm" hidden><span class="note">Delete it for good?</span><button id="delYes" class="btn danger" type="button">Delete</button><button id="delNo" class="btn" type="button">Keep</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="chordPanel" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="cpName">
+  <div class="panel-inner">
+    <div class="grab"></div>
+    <div class="phead"><h2 id="cpName" class="cpname"></h2><button class="close" type="button" data-close>Done</button></div>
+    <div class="cpbody"><div id="cpDiagram" class="cpdg"></div><div id="cpInfo" class="cpinfo"></div></div>
+  </div>
+</section>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= music theory ================= */
+const SHARP=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FLAT =['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const LETTER={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const mod=n=>((n%12)+12)%12;
+const pretty=s=>s.replace(/([A-G])#/g,'$1♯').replace(/([A-G])b/g,'$1♭');
+function noteIdx(letter,acc){let n=LETTER[letter];if(acc==='#'||acc==='♯')n++;else if(acc==='b'||acc==='♭')n--;return mod(n);}
+const CHORD_RE=/^([A-G])([#b♯♭]?)([^\/\s]*)(?:\/([A-G])([#b♯♭]?))?$/;
+function parseChord(s){
+  if(!s)return null;
+  const m=s.match(CHORD_RE); if(!m)return null;
+  const suf=m[3];
+  if(suf.length>10)return null;
+  if(suf.replace(/maj|min|dim|aug|sus|add|alt|no|m|M|[0-9]|[#b♯♭+\-°ø()Δ^]/g,'')!=='')return null;
+  return {root:noteIdx(m[1],m[2]),suf,bass:m[4]?noteIdx(m[4],m[5]):null};
+}
+function quality(s){
+  const q={};
+  q.five=s==='5';
+  q.halfdim=/ø|m7b5|m7-5/.test(s);
+  q.dim=!q.halfdim&&/dim|°/.test(s);
+  q.aug=/aug|^\+|#5|\+5/.test(s);
+  q.minor=!q.dim&&!q.halfdim&&/^(m(?!aj)|min|-)/.test(s);
+  q.maj7=/maj7|maj9|maj11|maj13|M7|M9|Δ/.test(s);
+  const core=s.replace(/add\d+/g,'').replace(/^(min|m(?!aj)|-)/,'');
+  q.sev=!q.maj7&&/7|9|11|13/.test(core);
+  q.sus2=/sus2/.test(s);
+  q.sus4=/sus4|sus(?!2)/.test(s);
+  q.add9=/add9|add2|add11/.test(s);
+  return q;
+}
+function canonClass(q){
+  if(q.five)return '5';
+  if(q.dim||q.halfdim)return 'dim';
+  if(q.aug)return 'aug';
+  if(q.minor)return q.sev?'m7':'m';
+  if(q.maj7)return 'maj7';
+  if(q.sev)return '7';
+  if(q.sus2)return 'sus2';
+  if(q.sus4)return 'sus4';
+  if(q.add9)return 'add9';
+  return '';
+}
+function simplify(suf,lvl){
+  if(!lvl)return suf;
+  const q=quality(suf);
+  if(lvl===2)return (q.minor||q.dim||q.halfdim)?'m':'';
+  if(q.five)return '5';
+  if(q.dim||q.halfdim)return 'dim';
+  if(q.aug)return 'aug';
+  if(q.minor)return q.sev?'m7':'m';
+  if(q.sev)return '7';
+  return '';
+}
+function prefersFlats(root,minor){return minor?[2,7,0,5,10,3].includes(root):[5,10,3,8,1].includes(root);}
+function keyName(root,minor){return (prefersFlats(root,minor)?FLAT:SHARP)[root]+(minor?'m':'');}
+function chordView(raw,shift,lvl,flats){
+  const p=parseChord(raw); if(!p)return null;
+  const suf=simplify(p.suf,lvl);
+  const root=mod(p.root+shift), names=flats?FLAT:SHARP;
+  const bass=(!lvl&&p.bass!=null)?mod(p.bass+shift):null;
+  let name=names[root]+suf; if(bass!=null)name+='/'+names[bass];
+  return {raw,name,root,suf,bass,cls:canonClass(quality(suf)),origSuf:p.suf};
+}
+
+/* ================= chord shapes ================= */
+const DICT={
+  C:'x32010',D:'xx0232',E:'022100',F:'133211',G:'320003',A:'x02220',B:'x24442',
+  Cm:'x35543',Dm:'xx0231',Em:'022000',Fm:'133111',Gm:'355333',Am:'x02210',Bm:'x24432',
+  C7:'x32310',D7:'xx0212',E7:'020100',F7:'131211',G7:'320001',A7:'x02020',B7:'x21202',
+  Cm7:'x35343',Dm7:'xx0211',Em7:'022030',Fm7:'131111',Gm7:'353333',Am7:'x02010',Bm7:'x20202',
+  Cmaj7:'x32000',Dmaj7:'xx0222',Emaj7:'021100',Fmaj7:'xx3210',Gmaj7:'320002',Amaj7:'x02120',
+  Csus2:'x30033',Dsus2:'xx0230',Asus2:'x02200',
+  Csus4:'x33011',Dsus4:'xx0233',Esus4:'022200',Asus4:'x02230',
+  Cadd9:'x32033',Gadd9:'320203',Eadd9:'024100',
+  E5:'022xxx',A5:'x022xx',D5:'xx023x'
+};
+const parseFrets=s=>[...s].map(c=>c==='x'?-1:parseInt(c,10));
+const E_SH={'':[0,2,2,1,0,0],m:[0,2,2,0,0,0],'7':[0,2,0,1,0,0],m7:[0,2,0,0,0,0],maj7:[0,null,1,1,0,null],sus4:[0,2,2,2,0,0],'5':[0,2,2,null,null,null]};
+const A_SH={'':[null,0,2,2,2,0],m:[null,0,2,2,1,0],'7':[null,0,2,0,2,0],m7:[null,0,2,0,1,0],maj7:[null,0,2,1,2,0],sus4:[null,0,2,2,3,0],sus2:[null,0,2,2,0,0],'5':[null,0,2,2,null,null],dim:[null,0,1,2,1,null],aug:[null,0,-1,-2,-2,null]};
+function genShape(root,cls){
+  const opts=[];
+  if(E_SH[cls]){let r=mod(root-4);if(r===0)r=12;opts.push(E_SH[cls].map(o=>o==null?-1:r+o));}
+  if(A_SH[cls]){let r=mod(root-9);if(r===0)r=12;if(cls==='aug'&&r<3)r+=12;opts.push(A_SH[cls].map(o=>o==null?-1:r+o));}
+  if(!opts.length)return null;
+  opts.sort((a,b)=>Math.max(...a)-Math.max(...b));
+  return opts[0];
+}
+function lookup(root,cls){const k=SHARP[root]+cls;return DICT[k]?parseFrets(DICT[k]):genShape(root,cls);}
+function barreOf(f){
+  const first=f.findIndex(x=>x>=0); if(first<0||f[first]<=0)return null;
+  const played=f.filter(x=>x>0), min=Math.min(...played);
+  if(f[first]!==min)return null;
+  const last=f.lastIndexOf(min); if(last===first)return null;
+  for(let i=first;i<=last;i++)if(f[i]<min)return null;
+  return {fret:min,from:first,to:last};
+}
+function shapeFor(v){
+  let frets=lookup(v.root,v.cls), shownCls=v.cls;
+  if(!frets){shownCls=(v.cls==='m'||v.cls==='m7'||v.cls==='dim')?'m':'';frets=lookup(v.root,shownCls);}
+  return {frets,shownCls};
+}
+function difficulty(v){
+  const d=DICT[SHARP[v.root]+v.cls];
+  if(d)return barreOf(parseFrets(d))?2:0;
+  return 3;
+}
+function diagram(frets){
+  const played=frets.filter(f=>f>0);
+  const hi=played.length?Math.max(...played):0, lo=played.length?Math.min(...played):0;
+  const base=hi<=4?1:lo;
+  const x0=24,dx=14,y0=28,dy=19,R=5,X=i=>x0+i*dx;
+  const W=x0+dx*5+12,H=y0+dy*5+6;
+  let s=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  for(let r=0;r<=5;r++)s+=`<line class="dg-fret" x1="${x0}" x2="${X(5)}" y1="${y0+r*dy}" y2="${y0+r*dy}"/>`;
+  for(let i=0;i<6;i++)s+=`<line class="dg-str" x1="${X(i)}" x2="${X(i)}" y1="${y0}" y2="${y0+5*dy}"/>`;
+  if(base===1)s+=`<rect class="dg-nut" x="${x0-1}" y="${y0-4}" width="${dx*5+2}" height="4.5" rx="1"/>`;
+  else s+=`<text class="dg-fr" x="${x0-7}" y="${y0+dy*.5+4}" text-anchor="end">${base}</text>`;
+  frets.forEach((f,i)=>{
+    if(f<0)s+=`<text class="dg-x" x="${X(i)}" y="${y0-8}" text-anchor="middle">×</text>`;
+    else if(f===0)s+=`<circle class="dg-o" cx="${X(i)}" cy="${y0-13}" r="4"/>`;
+  });
+  const b=barreOf(frets);
+  if(b){const cy=y0+(b.fret-base+.5)*dy;s+=`<rect class="dg-dot" x="${X(b.from)-R-1}" y="${cy-R-1}" width="${X(b.to)-X(b.from)+2*R+2}" height="${2*R+2}" rx="${R+1}"/>`;}
+  frets.forEach((f,i)=>{
+    if(f>0&&!(b&&f===b.fret&&i>=b.from&&i<=b.to)){s+=`<circle class="dg-dot" cx="${X(i)}" cy="${y0+(f-base+.5)*dy}" r="${R+1}"/>`;}
+  });
+  return s+'</svg>';
+}
+
+/* ================= ChordPro parsing ================= */
+function parseDur(v){const m=String(v||'').trim().match(/^(\d{1,2}):(\d{2})$/);if(m)return (+m[1])*60+(+m[2]);const n=parseInt(v,10);return n>0?n:null;}
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function splitPieces(line){
+  const pieces=[];const re=/\[([^\]]*)\]/g;let last=0,cur={chord:null,text:''},m;
+  while((m=re.exec(line))){
+    cur.text+=line.slice(last,m.index);last=re.lastIndex;
+    const c=m[1].trim();
+    if(parseChord(c)){pieces.push(cur);cur={chord:c,text:''};}
+    else cur.text+=m[0];
+  }
+  cur.text+=line.slice(last);pieces.push(cur);
+  return pieces.filter(p=>p.chord||p.text);
+}
+function parseSong(text){
+  const meta={},blocks=[];let chorus=false,tab=false;
+  for(const raw of text.replace(/\r/g,'').split('\n')){
+    const line=raw.replace(/\s+$/,'');
+    const d=line.trim().match(/^\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}$/i);
+    if(d){
+      const k=d[1].toLowerCase(),v=(d[2]||'').trim();
+      if(k==='title'||k==='t')meta.title=v;
+      else if(k==='artist'||k==='subtitle'||k==='st')meta.artist=v;
+      else if(k==='key')meta.key=v;
+      else if(k==='capo')meta.capo=parseInt(v,10)||0;
+      else if(k==='duration')meta.duration=parseDur(v);
+      else if(k==='time')meta.time=v;
+      else if(k==='tempo')meta.tempo=v;
+      else if(['c','comment','ci','comment_italic','cb'].includes(k))blocks.push({type:'label',text:v,chorus});
+      else if(k==='soc'||k==='start_of_chorus'){chorus=true;blocks.push({type:'label',text:v||'Chorus',chorus:true});}
+      else if(k==='eoc'||k==='end_of_chorus')chorus=false;
+      else if(k==='sot'||k==='start_of_tab')tab=true;
+      else if(k==='eot'||k==='end_of_tab')tab=false;
+      continue;
+    }
+    if(tab){blocks.push({type:'tab',text:line});continue;}
+    if(!line.trim()){blocks.push({type:'blank'});continue;}
+    blocks.push({type:'line',pieces:splitPieces(line),chorus});
+  }
+  return {meta,blocks};
+}
+function rawChords(parsed){
+  const out=[];
+  for(const b of parsed.blocks)if(b.type==='line')for(const p of b.pieces)if(p.chord&&!out.includes(p.chord))out.push(p.chord);
+  return out;
+}
+function songKey(parsed){
+  const k=parsed.meta.key&&parseChord(parsed.meta.key.replace(/\s.*$/,''));
+  if(k)return {root:k.root,minor:/^(m(?!aj)|min|-)/.test(k.suf)};
+  const first=rawChords(parsed)[0],p=first&&parseChord(first);
+  if(p)return {root:p.root,minor:/^(m(?!aj)|min|-)/.test(p.suf)};
+  return {root:0,minor:false};
+}
+
+/* ================= paste import: chords-over-words -> ChordPro ================= */
+const SECTION_RE=/^\s*[\[(]?\s*(intro|verse|chorus|pre-?chorus|bridge|outro|refrain|solo|instrumental|interlude|hook|coda|ending|salm|refrään|vahemäng|sissejuhatus|lõpp|kertus)\b[^\])]{0,24}[\])]?\s*:?\s*$/i;
+const TAB_RE=/^\s*[eBGDAEbgdae]\s*[|:]?[-–0-9hpbrx\/\\|~()^.]{4,}\s*$/;
+function expandTabs(l){let out='';for(const ch of l){if(ch==='\t'){out+=' '.repeat(8-(out.length%8));}else out+=ch;}return out.replace(/\s+$/,'');}
+function isChordLine(line){
+  const toks=line.trim().split(/\s+/);if(!toks[0])return false;let n=0;
+  for(const t of toks){
+    const c=t.replace(/^\(|\)$/g,'');
+    if(parseChord(c))n++;
+    else if(!/^([|\/\-–.:%*]+|x\d+|\d+x|N\.?C\.?)$/i.test(t))return false;
+  }
+  return n>0;
+}
+function mergeLine(chordLine,lyric){
+  const hits=[];const re=/\S+/g;let m;
+  while((m=re.exec(chordLine))){const c=m[0].replace(/^\(|\)$/g,'');if(parseChord(c))hits.push({i:m.index,c});}
+  let out=lyric;const maxI=hits.length?hits[hits.length-1].i:0;
+  if(out.length<maxI)out=out.padEnd(maxI,' ');
+  for(let k=hits.length-1;k>=0;k--){const h=hits[k];out=out.slice(0,h.i)+'['+h.c+']'+out.slice(h.i);}
+  return out;
+}
+function chordOnly(line){return line.trim().split(/\s+/).map(t=>{const c=t.replace(/^\(|\)$/g,'');return parseChord(c)?'['+c+']':t;}).join(' ');}
+function toChordPro(raw){
+  let lines=raw.replace(/\r\n?/g,'\n').replace(/[  -   　]/g,' ').split('\n').map(expandTabs);
+  let capo=0,title='',artist='';
+  lines=lines.filter(l=>{const m=l.match(/^\s*capo\s*[:\-]?\s*(\d{1,2})\b/i);if(m){capo=+m[1];return false;}return true;});
+  // title guess from the first line
+  const fi=lines.findIndex(l=>l.trim());
+  if(fi>=0){
+    const l=lines[fi].trim(),next=(lines[fi+1]||'').trim();
+    if(!isChordLine(l)&&!SECTION_RE.test(l)&&l.length<90){
+      let m;
+      if((m=l.match(/^(.*?)\s+(?:chords|tab|tabs|akordid|ukulele)\s+(?:by\s+)?(.+)$/i))){title=m[1];artist=m[2];}
+      else if((m=l.match(/^(.*?)\s+by\s+(.+)$/i))){title=m[1];artist=m[2];}
+      else if((m=l.match(/^(.*?)\s+[-–—]\s+(.+)$/))){title=m[1];artist=m[2];}
+      else if(!next)title=l;
+      if(title)lines.splice(fi,1);
+    }
+  }
+  const inline=lines.filter(l=>{const ms=l.match(/\[[^\]]+\]/g);return ms&&ms.some(x=>parseChord(x.slice(1,-1).trim()))&&l.replace(/\[[^\]]*\]/g,'').trim();}).length;
+  const overLines=lines.filter(isChordLine).length;
+  const out=[];let merged=0;
+  if(inline>=2&&inline>overLines){
+    for(const l of lines){
+      if(SECTION_RE.test(l))out.push('{c: '+l.trim().replace(/^[\[(]\s*/,'').replace(/\s*[\])]?\s*:?\s*$/,'')+'}');
+      else out.push(l);
+    }
+    merged=inline;
+  } else {
+    let inTab=false;
+    for(let i=0;i<lines.length;i++){
+      const l=lines[i];
+      if(TAB_RE.test(l)){if(!inTab){out.push('{sot}');inTab=true;}out.push(l);continue;}
+      if(inTab){out.push('{eot}');inTab=false;}
+      if(!l.trim()){out.push('');continue;}
+      if(SECTION_RE.test(l)){out.push('{c: '+l.trim().replace(/^[\[(]\s*/,'').replace(/\s*[\])]?\s*:?\s*$/,'')+'}');continue;}
+      if(isChordLine(l)){
+        const nx=lines[i+1];
+        if(nx&&nx.trim()&&!isChordLine(nx)&&!SECTION_RE.test(nx)&&!TAB_RE.test(nx)){out.push(mergeLine(l,nx));i++;merged++;}
+        else {out.push(chordOnly(l));merged++;}
+        continue;
+      }
+      out.push(l);
+    }
+    if(inTab)out.push('{eot}');
+  }
+  const text=out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  return {text,capo,title,artist,merged};
+}
+
+/* ================= example songs (public domain, own chord arrangements) ================= */
+const SAMPLES=[
+{id:'ex-grace',sample:true,text:`{title: Amazing Grace}
+{artist: John Newton, 1779}
+{key: F}
+{time: 3/4}
+{duration: 3:40}
+
+{c: Intro}
+| [F] | [Bbadd9] | [F] | [C7sus4] [C7] |
+
+{c: Verse 1}
+A[F]mazing [Fmaj7]grace! How [Bbadd9]sweet the [F]sound
+That [F]saved a [Dm7]wretch like [Gm7]me! [C7]
+I [F]once was [F7]lost, but [Bb]now am [F/A]found;
+Was [Dm7]blind, but [C7sus4]now I [C7]see. [F]
+
+{c: Verse 2}
+'Twas [F]grace that [Fmaj7]taught my [Bbadd9]heart to [F]fear,
+And [F]grace my [Dm7]fears re[Gm7]lieved; [C7]
+How [F]precious [F7]did that [Bb]grace ap[F/A]pear
+The [Dm7]hour I [C7sus4]first be[C7]lieved. [F]
+
+{c: Verse 3}
+Through [F]many [Fmaj7]dangers, [Bbadd9]toils and [F]snares,
+I [F]have al[Dm7]ready [Gm7]come; [C7]
+'Tis [F]grace hath [F7]brought me [Bb]safe thus [F/A]far,
+And [Dm7]grace will [C7sus4]lead me [C7]home. [F]
+
+{c: Verse 4}
+When [F]we've been [Fmaj7]there ten [Bbadd9]thousand [F]years,
+Bright [F]shining [Dm7]as the [Gm7]sun, [C7]
+We've [F]no less [F7]days to [Bb]sing God's [F/A]praise
+Than [Dm7]when we'd [C7sus4]first be[C7]gun. [F]`},
+{id:'ex-clementine',sample:true,text:`{title: Oh My Darling, Clementine}
+{artist: Percy Montrose, 1884}
+{key: G}
+{time: 3/4}
+{duration: 2:30}
+
+{c: Verse 1}
+In a [G]cavern, in a canyon,
+Excavating for a [D7]mine,
+Dwelt a [D7]miner, forty-[G]niner,
+And his [G]daughter [D7]Clemen[G]tine.
+
+{soc: Chorus}
+Oh my [G]darling, oh my darling,
+Oh my darling [D7]Clementine,
+You are [D7]lost and gone for[G]ever,
+Dreadful [G]sorry, [D7]Clemen[G]tine.
+{eoc}
+
+{c: Verse 2}
+Light she [G]was and like a fairy,
+And her shoes were number [D7]nine,
+Herring [D7]boxes, without [G]topses,
+Sandals [G]were for [D7]Clemen[G]tine.
+
+{c: Chorus}
+
+{c: Verse 3}
+Drove she [G]ducklings to the water
+Ev'ry morning just at [D7]nine,
+Hit her [D7]foot against a [G]splinter,
+Fell in[G]to the [D7]foaming [G]brine.
+
+{c: Chorus}`}
+];
+
+/* ================= playlist: chord facts only (key, capo, chord names, link) ================= */
+const PLAYLIST_DATA=/*PLAYLIST*/[{"t":"The Battle Awakens","a":"AXØRHA","d":147},{"t":"Structured Chaos","a":"F.R.K.","d":208},{"t":"Dirt Rich","a":"Backwoodz808","d":188},{"t":"Liquidated Ego","a":"F.R.K.","d":81},{"t":"BUILT DIFFERENT","a":"Southern Dark Country","d":247},{"t":"HOCKING HILLS ECHOES","a":"Elements of Dysfunction","d":223},{"t":"BLACK WATER DAMNED","a":"BURNIN' BRIDGES Ai Music","d":184},{"t":"Gold","a":"Cydeways","d":221},{"t":"White Walls","a":"Macklemore & Ryan Lewis","d":221,"u":"https://tabs.ultimate-guitar.com/tab/macklemore-ryan-lewis/white-walls-chords-1394885","k":"","c":0,"n":"Standard","ch":["D","G"]},{"t":"Walk My Walk","a":"Breaking Rust","d":252,"u":"https://tabs.ultimate-guitar.com/tab/breaking-rust/walk-my-walk-chords-6091841","k":"Gm","c":1,"n":"Standard","ch":["Gm","D","Cm","Eb","Bb","F"]},{"t":"Scars Don't Mean You Lost","a":"Western Plains Radio","d":203,"u":"https://tabs.ultimate-guitar.com/tab/western-plains-radio/scars-dont-mean-you-lost-chords-6216074","k":"Em","c":0,"n":"Standard","ch":["Em","G","C","D"]},{"t":"Livin' on Borrowed Time","a":"Breaking Rust","d":205,"u":"https://tabs.ultimate-guitar.com/tab/breaking-rust/livin-on-borrowed-time-chords-6007991","k":"","c":0,"n":"Standard","ch":["Gm","Bb","Cm","Bbm"]},{"t":"Rock and A Hard Place","a":"Bailey Zimmerman","d":208,"u":"https://tabs.ultimate-guitar.com/tab/bailey-zimmerman/rock-and-a-hard-place-chords-4227010","k":"","c":1,"n":"Standard","ch":["Am","C","F","G/B","G"]},{"t":"High Times","a":"Johnny Cosmic","d":221},{"t":"When It Feels Right","a":"Vana Liya","d":223,"u":"https://tabs.ultimate-guitar.com/tab/vana-liya/when-it-feels-right-chords-4781270","k":"","c":0,"n":"Standard","ch":["Ab","Bbm","Gb"]},{"t":"Keeper of the Light","a":"Rob Riccardo","d":271},{"t":"Bilgewater","a":"Brown Bird","d":227,"u":"https://tabs.ultimate-guitar.com/tab/brown-bird/bilgewater-chords-4006054","k":"","c":0,"n":"Drop D","ch":["Dm","Am","C","A/C#","Am7","G","G5","A5"]},{"t":"New Paradigm","a":"Jah Sun","d":212},{"t":"Never Stray","a":"Jah Sun","d":177},{"t":"Keep The Wolves Away","a":"Uncle Lucius","d":276,"u":"https://tabs.ultimate-guitar.com/tab/uncle-lucius/keep-the-wolves-away-chords-1248071","k":"","c":2,"n":"Standard","ch":["Bm","D","A","G"]},{"t":"Youth","a":"Glass Animals","d":231,"u":"https://tabs.ultimate-guitar.com/tab/glass-animals/youth-chords-1864702","k":"","c":0,"n":"Standard","ch":["Am","Dm","F","G","Em"]},{"t":"Always With Me","a":"The Movement","d":264},{"t":"Shadow","a":"Livingston","d":158,"u":"https://tabs.ultimate-guitar.com/tab/livingston/shadow-chords-5191569","k":"D","c":0,"n":"Standard","ch":["D","Gm","Dm"]},{"t":"Rich Men North of Richmond","a":"Oliver Anthony","d":188,"u":"https://tabs.ultimate-guitar.com/tab/oliver-anthony-music/rich-men-north-of-richmond-chords-4909696","k":"Em","c":3,"n":"Standard","ch":["Em","C","G","D","D6"]},{"t":"High Roller","a":"The Movement","d":264},{"t":"Higher Me","a":"Rob Riccardo","d":262},{"t":"Lose Myself","a":"DENM","d":220},{"t":"I'm Fine.","a":"Little Stranger","d":241},{"t":"Adventure of Me","a":"Rob Riccardo","d":295,"u":"https://tabs.ultimate-guitar.com/tab/rob-riccardo/adventure-of-me-chords-3256304","k":"","c":0,"n":"Standard","ch":["D","A","Bm","G"]},{"t":"Turning Wake","a":"Ayla Nereo","d":374,"u":"https://tabs.ultimate-guitar.com/tab/ayla-nereo/turning-wake-chords-4429184","k":"","c":0,"n":"Standard","ch":["F","Am","Dm","Bb","Gm","C"]},{"t":"Way Too High for This","a":"Kash'd Out","d":228},{"t":"Coffee & a Joint","a":"Little Stranger","d":244,"u":"https://tabs.ultimate-guitar.com/tab/little-stranger/coffee-and-a-joint-chords-4294067","k":"","c":0,"n":"Standard","ch":["G","C","Am","D"]},{"t":"Hilltop Hermit","a":"Alcyon Massive","d":265},{"t":"Everything or Nothing","a":"Willyecho","d":241,"u":"https://tabs.ultimate-guitar.com/tab/willyecho/everything-or-nothing-chords-4108285","k":"","c":0,"n":"Standard","ch":["Em","C","Bm","G","D","B7"]},{"t":"DISCO PARADISE","a":"Fedez","d":199,"u":"https://tabs.ultimate-guitar.com/tab/fedez/disco-paradise-chords-4802138","k":"","c":0,"n":"Standard","ch":["G","Em7","Am","Em","D","D7","G6"]},{"t":"When Will I Learn","a":"Rob Riccardo","d":262},{"t":"Watching the World Go by with You","a":"Michael Franti & Spearhead","d":230},{"t":"Mountain","a":"Sam Ryder","d":170,"u":"https://tabs.ultimate-guitar.com/tab/sam-ryder/mountain-chords-4803995","k":"Ab","c":0,"n":"Standard","ch":["Db","Gb","Ab","Bbm","Eb","Ebm","Gbm","B"]},{"t":"Slow Your Motion","a":"Wookiefoot","d":202},{"t":"The Great Unknown","a":"WookieFoot","d":251},{"t":"Savior's Seed","a":"Miracle Of Sound","d":181,"u":"https://tabs.ultimate-guitar.com/tab/miracle-of-sound/saviors-seed-chords-2353347","k":"","c":0,"n":"Standard","ch":["Bm","A","G","E"]},{"t":"feelings","a":"Nahko And Medicine For The People","d":206},{"t":"Strong End","a":"Indubious","d":232},{"t":"The Rain","a":"Horrorshow","d":267},{"t":"Grow","a":"Satsang","d":264,"u":"https://tabs.ultimate-guitar.com/tab/satsang/grow-chords-3118487","k":"","c":0,"n":"Standard","ch":["A","E","Bm","D"]},{"t":"For Honor","a":"Peyton Parrish","d":226},{"t":"Valhalla Calling","a":"Peyton Parrish","d":213,"u":"https://tabs.ultimate-guitar.com/tab/miracle-of-sound/valhalla-calling-chords-3443939","k":"","c":0,"n":"Standard","ch":["Bm","A","D","G"]},{"t":"Birds","a":"Imagine Dragons","d":220,"u":"https://tabs.ultimate-guitar.com/tab/imagine-dragons/birds-chords-2514576","k":"","c":0,"n":"Standard","ch":["A","C#m","B","F#m","E","G#m"]},{"t":"Migraine","a":"twenty one pilots","d":240,"u":"https://tabs.ultimate-guitar.com/tab/twenty-one-pilots/migraine-chords-1453839","k":"","c":0,"n":"Standard","ch":["F","C","G","E","Am","Dm","C/E","F7","C/D","G7"]},{"t":"Undeniable","a":"Indubious","d":327},{"t":"Stars","a":"Ayla Nereo","d":343,"u":"https://tabs.ultimate-guitar.com/tab/ayla-nereo/stars-chords-5165167","k":"","c":3,"n":"Standard","ch":["Am","Em","G","D","C"]},{"t":"The Show","a":"Tom Walker","d":290,"u":"https://tabs.ultimate-guitar.com/tab/tom-walker/the-show-chords-2620845","k":"A","c":2,"n":"Standard","ch":["A","F#m","E","B","G#","C#","C","G","D"]},{"t":"Take It From Me","a":"KONGOS","d":191},{"t":"Between","a":"Satsang","d":272,"u":"https://tabs.ultimate-guitar.com/tab/satsang/between-chords-3020423","k":"G","c":0,"n":"Standard","ch":["G","Em","C","D"]},{"t":"Other Ways","a":"Trevor Hall","d":205,"u":"https://tabs.ultimate-guitar.com/tab/trevor-hall/other-ways-chords-1022737","k":"","c":0,"n":"","ch":["E5","E/D#","C#m7","Aadd9","B","Bsus4"]},{"t":"Wander","a":"Trevor Hall","d":241},{"t":"Good To Be Alive Today","a":"Michael Franti & Spearhead","d":256,"u":"https://tabs.ultimate-guitar.com/tab/michael-franti-spearhead/good-to-be-alive-today-chords-1833368","k":"","c":0,"n":"Standard","ch":["Gm7","Bb","F","C","Dm"]},{"t":"Take Me To The Ocean","a":"The Movement","d":271,"u":"https://tabs.ultimate-guitar.com/tab/the-movement/take-me-to-the-ocean-chords-3627572","k":"C","c":1,"n":"Standard","ch":["C","F"]},{"t":"I'm Alive (Life Sounds Like)","a":"Michael Franti & Spearhead","d":232,"u":"https://tabs.ultimate-guitar.com/tab/michael-franti-spearhead/im-alive-chords-1404615","k":"","c":0,"n":"","ch":["B","E","C#m"]},{"t":"Moments","a":"Hollow Coves","d":270,"u":"https://tabs.ultimate-guitar.com/tab/hollow-coves/moments-chords-3609539","k":"","c":3,"n":"Standard","ch":["C","Dm","Am","G","Em","F"]},{"t":"Follow The Sun","a":"Xavier Rudd","d":257,"u":"https://tabs.ultimate-guitar.com/tab/xavier-rudd/follow-the-sun-chords-1728544","k":"","c":0,"n":"Standard","ch":["G","C","Am","F","C/E"]},{"t":"Sagittarius","a":"Trevor Hall","d":192,"u":"https://tabs.ultimate-guitar.com/tab/trevor-hall/sagittarius-chords-3572237","k":"","c":1,"n":"Standard","ch":["C","F","Dm","Am","G"]},{"t":"Start Small Think Big","a":"Michael Franti & Spearhead","d":208,"u":"https://tabs.ultimate-guitar.com/tab/michael-franti-spearhead/start-small-think-big-chords-3251540","k":"","c":0,"n":"Standard","ch":["A","D","Bm","E"]},{"t":"Bless Up","a":"Alcyon Massive","d":290},{"t":"Habit 2016","a":"The Movement","d":244,"u":"https://tabs.ultimate-guitar.com/tab/the-movement/habit-chords-1049080","k":"","c":0,"n":"Standard","ch":["D","A","G"]},{"t":"Infinite","a":"Indubious","d":386},{"t":"Siren","a":"The Movement","d":238},{"t":"Orange Sky","a":"The Movement","d":213},{"t":"Fire on the Horizon","a":"Stick Figure","d":328,"u":"https://tabs.ultimate-guitar.com/tab/stick-figure/fire-on-the-horizon-chords-2030185","k":"","c":0,"n":"Standard","ch":["D","F","G"]},{"t":"So Blessed","a":"Kash'd Out","d":302,"u":"https://tabs.ultimate-guitar.com/tab/kashd-out/so-blessed-chords-3999277","k":"","c":0,"n":"Standard","ch":["G#","Fm","A#m","D#","C#","Cm"]},{"t":"Give Thanks (feat. Stick Figure)","a":"Iya Terra","d":217,"u":"https://tabs.ultimate-guitar.com/tab/iya-terra/give-thanks-chords-2706000","k":"C","c":0,"n":"Standard","ch":["G","Dm","C"]},{"t":"Obsidian","a":"Trevor Hall","d":356,"u":"https://tabs.ultimate-guitar.com/tab/trevor-hall/obsidian-chords-3362267","k":"Am","c":3,"n":"Standard","ch":["Am","F","G"]},{"t":"Sunny Days","a":"Esoterik","d":258},{"t":"Kabir","a":"Trevor Hall","d":239},{"t":"Karma","a":"Trevor Hall","d":232,"u":"https://tabs.ultimate-guitar.com/tab/trevor-hall/karma-chords-2682876","k":"Am","c":2,"n":"Standard","ch":["Am","F","C","G"]},{"t":"The Lime Tree","a":"Trevor Hall","d":201,"u":"https://tabs.ultimate-guitar.com/tab/trevor-hall/the-lime-tree-chords-389098","k":"","c":4,"n":"Standard","ch":["C","G","Am","Em"]},{"t":"We'll Stand","a":"Satsang","d":319},{"t":"Livin' Easy","a":"KBong & Stick Figure","d":234,"u":"https://tabs.ultimate-guitar.com/tab/kbong/livin-easy-chords-4226698","k":"","c":0,"n":"Standard","ch":["E","A","D"]},{"t":"Remember (The Return)","a":"The Movement","d":420,"u":"https://tabs.ultimate-guitar.com/tab/the-movement/remember-chords-2853494","k":"Gm","c":0,"n":"Standard","ch":["Gm","F","C","Dm"]},{"t":"Work Hard and Be Nice","a":"Michael Franti & Spearhead","d":202,"u":"https://tabs.ultimate-guitar.com/tab/michael-franti-spearhead/work-hard-and-be-nice-chords-3856700","k":"B","c":0,"n":"Standard","ch":["B","F#","C#m","E"]},{"t":"Break in the Glass","a":"The Movement, Chali 2Na & Jurassic 5","d":266},{"t":"You're It!","a":"Wookiefoot","d":217,"u":"https://tabs.ultimate-guitar.com/tab/wookiefoot/youre-it-chords-3362348","k":"G","c":0,"n":"Standard","ch":["G","C","Em","D"]},{"t":"Right Now","a":"Satsang","d":263},{"t":"Make It Better","a":"Satsang","d":300,"u":"https://tabs.ultimate-guitar.com/tab/satsang/make-it-better-chords-2671326","k":"","c":0,"n":"Standard","ch":["F","A","Dm","C","B","Bb"]},{"t":"Don't Hold Your Breath","a":"Wookiefoot","d":217,"u":"https://tabs.ultimate-guitar.com/tab/wookiefoot/dont-hold-your-breath-chords-2295529","k":"D","c":0,"n":"Standard","ch":["D","G","Bm","A","Em"]},{"t":"Green Mountain State","a":"Trevor Hall","d":275,"u":"https://tabs.ultimate-guitar.com/tab/trevor-hall/green-mountain-state-chords-3363719","k":"G","c":3,"n":"Standard","ch":["G","Em","C","Cmaj7","Cadd9"]},{"t":"Where's The Love","a":"Trevor Hall","d":240,"u":"https://tabs.ultimate-guitar.com/tab/trevor-hall/wheres-the-love-chords-1130784","k":"","c":2,"n":"Standard","ch":["Em","C","G","Em7","Am","D"]},{"t":"Home","a":"Satsang","d":203},{"t":"Firebreather (feat. Reignwolf)","a":"Macklemore","d":206},{"t":"! (The Song Formerly Known As)","a":"Regurgitator","d":207,"u":"https://tabs.ultimate-guitar.com/tab/regurgitator/the-song-formerly-known-as-chords-1704639","k":"","c":0,"n":"","ch":["E","A","D","G","B","Gm","Fm","Csus4","Gsus4","F#sus4"]},{"t":"Shadows from Shine","a":"Dunn D","d":370},{"t":"Just Livin' (feat. KBong)","a":"Sensi Trails","d":270,"u":"https://tabs.ultimate-guitar.com/tab/sensi-trails/just-livin-chords-3304139","k":"","c":0,"n":"Standard","ch":["B","A","E"]},{"t":"Blue","a":"Bliss n Eso","d":243},{"t":"The Devil & The Huntsman","a":"Sam Lee & Daniel Pemberton","d":259},{"t":"Black as Night","a":"Nahko And Medicine For The People","d":435,"u":"https://tabs.ultimate-guitar.com/tab/nahko-and-medicine-for-the-people/black-as-night-chords-2086911","k":"","c":0,"n":"Standard","ch":["D","Bm","G","Em","F#m","A"]},{"t":"I Am","a":"Satsang","d":262,"u":"https://tabs.ultimate-guitar.com/tab/satsang/i-am-chords-2346207","k":"F","c":5,"n":"Standard","ch":["Am","F","C","Cadd11","Gsus4","Gsus2","G","Dm"]},{"t":"Go Fuck Yourself","a":"Two Feet","d":130,"u":"https://tabs.ultimate-guitar.com/tab/two-feet/go-fuck-yourself-chords-2617785","k":"","c":0,"n":"Standard","ch":["Ebm","Gb","Ab","Eb"]},{"t":"King Amongst Many","a":"Horrorshow","d":258},{"t":"Where UR At","a":"1200 Techniques","d":261},{"t":"Pyramid Building","a":"Hilltop Hoods","d":204},{"t":"1955 (feat. Montaigne & Tom Thum)","a":"Hilltop Hoods","d":240,"u":"https://tabs.ultimate-guitar.com/tab/hilltop-hoods/1955-chords-1827522","k":"","c":0,"n":"","ch":["A","E","B","C#m"]},{"t":"Suure mõtte jõud","a":"Brey Velberk","d":213},{"t":"P.S. I Hope You're Happy (feat. blink-182)","a":"The Chainsmokers","d":226,"u":"https://tabs.ultimate-guitar.com/tab/the-chainsmokers/ps-i-hope-youre-happy-chords-2917328","k":"","c":0,"n":"","ch":["Db","Bbm","Ab","Gb","Fm"]},{"t":"The Show","a":"Horrorshow","d":215},{"t":"The Fight","a":"Pegz","d":188},{"t":"Sail","a":"AWOLNATION","d":260,"u":"https://tabs.ultimate-guitar.com/tab/awolnation/sail-chords-1059606","k":"","c":0,"n":"","ch":["Esus4","Em","Am","D","G"]},{"t":"Damn Good Friends (Duet with Jason Aldean)","a":"Tyler Farr","d":186,"u":"https://tabs.ultimate-guitar.com/tab/tyler-farr/damn-good-friends-chords-1737779","k":"","c":0,"n":"","ch":["G","D","Em7","Cadd9"]},{"t":"My Life (feat. Ceekay Jones)","a":"Bliss n Eso","d":218,"u":"https://tabs.ultimate-guitar.com/tab/bliss-n-eso/my-life-chords-1456786","k":"","c":1,"n":"Standard","ch":["F5","G5","A5","F","C","G","Em","Am"]},{"t":"Acid Raindrops","a":"People Under The Stairs","d":296},{"t":"The Time Has Come","a":"L-FRESH The LION","d":217},{"t":"Learn Your Language","a":"Mantra","d":257},{"t":"Sick Boy","a":"The Chainsmokers","d":194,"u":"https://tabs.ultimate-guitar.com/tab/the-chainsmokers/sick-boy-chords-2288633","k":"Dm","c":2,"n":"Standard","ch":["Dm","F","D5/A","Am","G","C","E"]},{"t":"Be Mean","a":"DNCE","d":212},{"t":"Young Blood","a":"The Naked And Famous","d":247,"u":"https://tabs.ultimate-guitar.com/tab/the-naked-and-famous/young-blood-chords-1037476","k":"","c":6,"n":"Standard","ch":["F","C","G","Am"]},{"t":"As The Sun Goes Down","a":"Mantra","d":290},{"t":"Iron out the Maiden","a":"Shahmen","d":211},{"t":"Motive Unnecessary","a":"Terravita & Shannon Swain","d":291},{"t":"Coochie Coup","a":"Louis Logic","d":255},{"t":"Learn to Fly","a":"Foo Fighters","d":236,"u":"https://tabs.ultimate-guitar.com/tab/foo-fighters/learn-to-fly-chords-1105893","k":"B","c":0,"n":"Standard","ch":["B5","Badd4/E","Bsus2/F#","B","F#m","E","G","A","D"]},{"t":"Friend Like You (feat. Lee Fields)","a":"Bliss n Eso","d":237},{"t":"In Too Deep","a":"Sum 41","d":208,"u":"https://tabs.ultimate-guitar.com/tab/sum-41/in-too-deep-chords-758051","k":"","c":0,"n":"","ch":["E","A","C#m","B","D","C","F#m","G#m"]},{"t":"Coolin' (feat. Dizzy Wright & Rob Curly)","a":"Bliss n Eso","d":329},{"t":"Life's Midnight","a":"Bliss n Eso","d":243},{"t":"The Business of Emotion (feat. White Sea)","a":"Big Data","d":248},{"t":"Revolutsioon / Revolution","a":"Svjata Vatra","d":243},{"t":"Moments (feat. Gavin James)","a":"Bliss n Eso","d":238,"u":"https://tabs.ultimate-guitar.com/tab/bliss-n-eso/moments-chords-1997359","k":"","c":0,"n":"Standard","ch":["Ab","Cm","Eb","Bb","Fm"]},{"t":"Follow You","a":"Bring Me The Horizon","d":232,"u":"https://tabs.ultimate-guitar.com/tab/bring-me-the-horizon/follow-you-chords-1766057","k":"","c":6,"n":"Standard","ch":["F","Am","G","G/B","C","C/E"]},{"t":"Can You Feel My Heart","a":"Bring Me The Horizon","d":229,"u":"https://tabs.ultimate-guitar.com/tab/bring-me-the-horizon/can-you-feel-my-heart-chords-2115487","k":"","c":0,"n":"Standard","ch":["C","Am","E","G"]},{"t":"La Vida Me Cambió","a":"Diana Fuentes & Gente de Zona","d":209},{"t":"Fortunate Son","a":"Bliss n Eso","d":183},{"t":"A Good Year","a":"Drapht","d":227},{"t":"Sweet Beginnings","a":"Bebe Rexha","d":231,"u":"https://tabs.ultimate-guitar.com/tab/bebe-rexha/sweet-beginnings-chords-3679901","k":"","c":0,"n":"Standard","ch":["Dm","F","C","G"]},{"t":"Just a Sign (feat. Playboy Tre)","a":"B.o.B","d":358},{"t":"Always","a":"Panama","d":220,"u":"https://tabs.ultimate-guitar.com/tab/panama-australia/always-chords-1802912","k":"","c":0,"n":"","ch":["Bbm","Fm","Ab","Eb","Db"]},{"t":"All For You","a":"HAERTS","d":213},{"t":"The Man","a":"The Killers","d":251,"u":"https://tabs.ultimate-guitar.com/tab/the-killers/the-man-chords-2052939","k":"F#m","c":0,"n":"Standard","ch":["A","F#m","G#m","C#m","Bm","D","Db"]},{"t":"Trouble (feat. Gary Clark)","a":"360","d":303},{"t":"Here (feat. Caiti Baker)","a":"Briggs","d":185},{"t":"Birds In The Sky","a":"Bliss n Eso","d":222},{"t":"Infinite High","a":"Panama Wedding","d":191,"u":"https://tabs.ultimate-guitar.com/tab/panama-wedding/infinite-high-chords-2100973","k":"","c":0,"n":"Standard","ch":["E","B","F#"]},{"t":"We're a Lot Like Trees","a":"Paper Lights","d":193},{"t":"Back Home Again (feat. Solo)","a":"Jackie Onassis","d":217},{"t":"Keep Your Head Up","a":"Andy Grammer","d":191,"u":"https://tabs.ultimate-guitar.com/tab/andy-grammer/keep-your-head-up-chords-1067193","k":"Dm","c":0,"n":"Standard","ch":["Dm7","C","Am7","G","Em","F","Gsus4","G/B"]},{"t":"Ragged Dawn","a":"Leisure Cruise","d":323},{"t":"Whatever It Takes","a":"PEZ","d":190},{"t":"Won't Stop Running","a":"A Great Big World","d":227,"u":"https://tabs.ultimate-guitar.com/tab/a-great-big-world/wont-stop-running-chords-1930439","k":"","c":3,"n":"","ch":["G","Am","Em","C","D","Bm"]},{"t":"River Runs Dry","a":"Scavenger Hunt","d":224},{"t":"Ride","a":"twenty one pilots","d":215,"u":"https://tabs.ultimate-guitar.com/tab/twenty-one-pilots/ride-chords-1756131","k":"G","c":0,"n":"Half-Step Down","ch":["G","Am","Em","C","D"]},{"t":"Animal","a":"Neon Trees","d":213,"u":"https://tabs.ultimate-guitar.com/tab/neon-trees/animal-chords-995905","k":"","c":3,"n":"Standard","ch":["D","A","G","F#m","Bm"]},{"t":"Come with Me Now","a":"KONGOS","d":212,"u":"https://tabs.ultimate-guitar.com/tab/kongos/come-with-me-now-chords-1484288","k":"","c":1,"n":"","ch":["Dm","G","F","C","A","Bb","Am","Gm"]},{"t":"Our Own House","a":"MisterWives","d":233,"u":"https://tabs.ultimate-guitar.com/tab/misterwives/our-own-house-chords-1704833","k":"","c":1,"n":"","ch":["Am","G","D","D/F#"]},{"t":"Cigarettes (feat. Hue Blanes)","a":"Illy","d":237,"u":"https://tabs.ultimate-guitar.com/tab/illy/cigarettes-chords-1483640","k":"","c":0,"n":"","ch":["Am","F","C","G"]},{"t":"We Don't Care","a":"Illy","d":214},{"t":"Mustang Kids (feat. Baby E)","a":"Zella Day","d":183,"u":"https://tabs.ultimate-guitar.com/tab/zella-day/mustang-kids-chords-1756114","k":"","c":5,"n":"Standard","ch":["Am","C","F","G","Dm","E"]},{"t":"Brainbox (feat. Drapht)","a":"Hilltop Hoods","d":262},{"t":"Bridges","a":"BROODS","d":192,"u":"https://tabs.ultimate-guitar.com/tab/broods/bridges-chords-1429860","k":"","c":0,"n":"","ch":["Em","D","C","G","Am"]},{"t":"Out Of The Blue (feat. Kaity Dunstan)","a":"Joelistics","d":228,"u":"https://tabs.ultimate-guitar.com/tab/joelistics/out-of-the-blue-chords-2018655","k":"","c":0,"n":"Standard","ch":["Abm","B","E"]},{"t":"Leave Your Windows Open","a":"One Day","d":286},{"t":"Empty Gold","a":"Halsey","d":208,"u":"https://tabs.ultimate-guitar.com/tab/halsey/empty-gold-chords-1696250","k":"","c":4,"n":"Standard","ch":["Am","F","C","G"]},{"t":"No Worries","a":"Simon Webbe","d":210,"u":"https://tabs.ultimate-guitar.com/tab/simon-webbe/no-worries-chords-337517","k":"","c":0,"n":"","ch":["C","Dm"]},{"t":"Save Your Soul","a":"Jamie Cullum","d":260,"u":"https://tabs.ultimate-guitar.com/tab/jamie-cullum/save-your-soul-chords-1446608","k":"","c":0,"n":"Standard","ch":["F","G","Am","G/B","C","C/E","Dm","Ab","Cm","Eb"]},{"t":"Survive (feat. MK-1)","a":"L-FRESH The LION","d":258},{"t":"Sweet Ophelia","a":"Zella Day","d":190,"u":"https://tabs.ultimate-guitar.com/tab/zella-day/sweet-ophelia-chords-1478594","k":"","c":0,"n":"Standard","ch":["E","Am","C","Em","D"]},{"t":"Things We Lost In The Fire (beGun Remix)","a":"Bastille","d":338,"u":"https://tabs.ultimate-guitar.com/tab/bastille/things-we-lost-in-the-fire-chords-1187574","k":"","c":0,"n":"Standard","ch":["Em","C","D","Am","Bm","Cmaj7","Dadd9","F","G","Bm/D"]},{"t":"Broken Dreams","a":"Anthony B","d":287},{"t":"Some Day","a":"Capleton","d":256},{"t":"MF","a":"AWOLNATION","d":198},{"t":"Beast","a":"Nico Vega","d":241},{"t":"Hide and Seek","a":"Imogen Heap","d":269,"u":"https://tabs.ultimate-guitar.com/tab/imogen-heap/hide-and-seek-chords-188777","k":"","c":0,"n":"","ch":["A","E","F#m","D","Emaj7","B9","Dmaj7","C#m7","F#m9"]},{"t":"Punching In A Dream","a":"The Naked And Famous","d":239,"u":"https://tabs.ultimate-guitar.com/tab/the-naked-and-famous/punching-in-a-dream-chords-1213418","k":"","c":0,"n":"Standard","ch":["F#","D#m","B","C#"]},{"t":"Strong (High Contrast Remix)","a":"London Grammar","d":331,"u":"https://tabs.ultimate-guitar.com/tab/london-grammar/strong-chords-1455096","k":"","c":3,"n":"Standard","ch":["Am","G","D","C"]},{"t":"Come Say Hello","a":"Superhumanoids","d":189},{"t":"Radioactive","a":"Imagine Dragons","d":187,"u":"https://tabs.ultimate-guitar.com/tab/imagine-dragons/radioactive-chords-1171909","k":"Am","c":2,"n":"Standard","ch":["G6sus2","Am","C","G6","G","D","Cmaj7"]},{"t":"I See Fire","a":"Ed Sheeran","d":301,"u":"https://tabs.ultimate-guitar.com/tab/ed-sheeran/i-see-fire-chords-1430599","k":"Em","c":6,"n":"Standard","ch":["Em","C","D","G","Am7","G/B"]},{"t":"Take Me Back","a":"Paperwhite","d":231},{"t":"Strong Hand (Bonus Track)","a":"CHVRCHES","d":207,"u":"https://tabs.ultimate-guitar.com/tab/chvrches/strong-hand-chords-1476491","k":"","c":0,"n":"","ch":["Cm","Bb","Eb","Fm","Ab","Absus2"]},{"t":"Päikesekiir","a":"Mikk Rosin","d":790},{"t":"When I Grow Up","a":"Fever Ray","u":"https://tabs.ultimate-guitar.com/tab/fever-ray/when-i-grow-up-chords-1862883","k":"","c":0,"n":"","ch":["Gm","F"]}]/*END*/;
+const PLAYLIST=PLAYLIST_DATA.map(r=>{
+  const id='pl-'+(r.t+'-'+r.a).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  const head=[`{title: ${r.t}}`,`{artist: ${r.a}}`];
+  if(r.k)head.push(`{key: ${r.k}}`);
+  if(r.c)head.push(`{capo: ${r.c}}`);
+  if(r.d)head.push(`{duration: ${fmt(r.d)}}`);
+  const body=r.ch&&r.ch.length?`\n\n{c: Chords used}\n${r.ch.map(c=>'['+c+']').join(' ')}`:'';
+  return {id,stub:true,found:!!(r.ch&&r.ch.length),url:r.u||'',tuning:r.n||'',text:head.join('\n')+body};
+});
+
+/* ================= storage (this browser only) ================= */
+const STORE='laulik.v1';
+let data={songs:[],per:{},scale:1,last:null};
+try{const s=JSON.parse(localStorage.getItem(STORE)||'null');if(s&&typeof s==='object')data=Object.assign(data,s);}catch(e){}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(data));}catch(e){}}
+const allSongs=()=>[...data.songs,...PLAYLIST.filter(p=>!data.songs.some(u=>u.id===p.id)),...SAMPLES];
+const parsedCache=new Map();
+function parsedOf(s){if(!parsedCache.has(s.id))parsedCache.set(s.id,parseSong(s.text));return parsedCache.get(s.id);}
+
+/* ================= DOM helpers ================= */
+const $=s=>document.querySelector(s);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+const sheet=$('#sheet');
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= rendering ================= */
+function chordBtn(raw,o){
+  const v=chordView(raw,o.shift,o.lvl,o.flats);
+  const b=el('button','ch',v?pretty(v.name):raw);b.type='button';b.dataset.chord=raw;
+  if(!o.interactive)b.tabIndex=-1;
+  return b;
+}
+function wordEl(atoms,o){
+  const w=el('span','w');
+  for(const a of atoms){
+    const seg=el('span','seg'),c=el('span','c');
+    if(a.chord)c.append(chordBtn(a.chord,o));
+    seg.append(c,el('span','l',a.text||' '));w.append(seg);
+  }
+  return w;
+}
+function renderLine(b,o){
+  const e=el('div','ln');if(b.chorus)e.classList.add('chorus');
+  const hasChord=b.pieces.some(p=>p.chord);
+  const text=b.pieces.map(p=>p.text).join('');
+  if(!hasChord){e.classList.add('plain');e.textContent=text;return e;}
+  if(/^[\s|\/\-–.:x0-9()%*]*$/i.test(text)){
+    e.classList.add('chordrow');
+    for(const p of b.pieces){if(p.chord)e.append(chordBtn(p.chord,o));const t=p.text.trim();if(t)e.append(el('span','bar',t));}
+    return e;
+  }
+  e.classList.add('cl');
+  const atoms=[];
+  for(const p of b.pieces){
+    const toks=p.text.split(/(\s+)/).filter(t=>t!=='');
+    if(!toks.length){atoms.push({chord:p.chord,text:''});continue;}
+    toks.forEach((t,i)=>atoms.push({chord:i===0?p.chord:null,text:t}));
+  }
+  let word=[];const flush=()=>{if(word.length){e.append(wordEl(word,o));word=[];}};
+  for(const a of atoms){
+    if(a.text&&/^\s+$/.test(a.text)){flush();if(a.chord)e.append(wordEl([{chord:a.chord,text:''}],o));}
+    else word.push(a);
+  }
+  flush();
+  return e;
+}
+function renderBlocks(box,blocks,o){
+  let prev='start',count=0;
+  for(const b of blocks){
+    if(o.limit&&count>=o.limit)break;
+    if(b.type==='blank'){if(prev!=='blank'&&prev!=='start')box.append(el('div','gap'));prev='blank';continue;}
+    count++;
+    if(b.type==='label')box.append(el('div','lab'+(b.chorus?' chorus':''),b.text));
+    else if(b.type==='tab')box.append(el('div','tabln',b.text));
+    else box.append(renderLine(b,o));
+    prev=b.type;
+  }
+}
+
+/* ================= reader state ================= */
+let cur=null,lines=[];
+const LEVEL_NOTES=['Chords as written.','Drops the extras (maj7, sus, add9 and bass notes) and keeps 7ths.','Only plain major and minor chords.'];
+
+function openSong(id){
+  const s=allSongs().find(x=>x.id===id)||SAMPLES[0];
+  const parsed=parsedOf(s),p=data.per[s.id]||{},k=songKey(parsed);
+  cur={id:s.id,sample:!!s.sample,stub:s.stub?s:null,parsed,keyRoot:k.root,keyMinor:k.minor,songCapo:parsed.meta.capo||0,
+       t:p.t||0,c:(p.c!=null?p.c:(parsed.meta.capo||0)),lvl:p.lvl||0,dur:p.dur||parsed.meta.duration||210};
+  data.last=s.id;data.per[s.id]=Object.assign(p,{opened:Date.now()});save();
+  stopAuto();closePanels();show('reader');renderSong();sheet.scrollTop=0;requestWake();
+}
+function persist(){const p=data.per[cur.id]||(data.per[cur.id]={});p.t=cur.t;p.c=cur.c;p.lvl=cur.lvl;p.dur=cur.dur;save();}
+function renderSong(keepPlace){
+  const ratio=keepPlace?sheet.scrollTop/Math.max(1,sheet.scrollHeight):0;
+  const m=cur.parsed.meta;
+  const shift=cur.songCapo+cur.t-cur.c, shapeRoot=mod(cur.keyRoot+shift);
+  cur.shift=shift;cur.flats=prefersFlats(shapeRoot,cur.keyMinor);
+  const o={shift,lvl:cur.lvl,flats:cur.flats,interactive:true};
+  sheet.textContent='';
+  const head=el('header','song-head');
+  head.append(el('h1',null,m.title||'Untitled song'));
+  if(m.artist)head.append(el('p','sa',m.artist));
+  const meta=el('p','sm');
+  const sound=mod(cur.keyRoot+cur.songCapo+cur.t);
+  meta.append(el('span','chip k',cur.c?`Capo ${cur.c} · ${pretty(keyName(shapeRoot,cur.keyMinor))} shapes`:`Key ${pretty(keyName(sound,cur.keyMinor))}`));
+  if(m.time)meta.append(el('span','chip',m.time+' time'));
+  meta.append(el('span','chip',fmt(cur.dur)));
+  if(cur.lvl)meta.append(el('span','chip',cur.lvl===1?'Simpler chords':'Basic chords'));
+  if(cur.sample)meta.append(el('span','chip','Example · public domain'));
+  head.append(meta);
+  const st=cur.stub;
+  if(st||!rawChords(cur.parsed).length){
+    const box=el('div','nochords');
+    const acts=el('div','acts');
+    const a=el('a','btn primary');a.target='_blank';a.rel='noopener';
+    if(st&&st.found){
+      box.append(el('p',null,'Chords only so far. For the full sheet with the words, open the chord page, copy the song, then tap Paste the chord version.'));
+      const facts=[];if(st.tuning&&!/^standard|^E A D G B E$/i.test(st.tuning))facts.push(`Tuning: ${st.tuning}`);
+      if(facts.length)box.append(el('p','note',facts.join(' · ')+'.'));
+      a.textContent='Open the chord page';a.href=st.url;
+    } else {
+      box.append(el('p',null,st?'No chord sheet was found online for this song. A web search might still turn one up; copy it and paste it here.':'This song has no chords yet. Search the web for them, copy the version with chords, then paste it here to replace this one.'));
+      a.textContent='Search the web for chords';
+      a.href='https://www.google.com/search?q='+encodeURIComponent([m.title,m.artist,'chords'].filter(Boolean).join(' '));
+    }
+    acts.append(a);
+    if(!cur.sample){const p=el('button','btn','Paste the chord version');p.type='button';p.addEventListener('click',()=>startReplace());acts.append(p);}
+    box.append(acts);head.append(box);
+  }
+  const strip=el('div','strip');const seen=new Set();
+  for(const raw of rawChords(cur.parsed)){
+    const v=chordView(raw,shift,cur.lvl,cur.flats);if(!v||seen.has(v.name))continue;seen.add(v.name);
+    const card=el('button','card');card.type='button';card.dataset.chord=raw;card.setAttribute('aria-label','Show '+pretty(v.name));
+    card.innerHTML=diagram(shapeFor(v).frets);card.append(el('span',null,pretty(v.name)));strip.append(card);
+  }
+  if(seen.size)head.append(strip);
+  head.append(el('p','hint','Tap the words to move on. Tap the top strip to go back. A Bluetooth page-turner pedal or the arrow keys work too. Tap any chord to see how to play it.'));
+  sheet.append(head);
+  const body=el('div','song-body');renderBlocks(body,cur.parsed.blocks,o);sheet.append(body);
+  const tail=el('div','tail');tail.append(el('span',null,'End of song'));
+  const top=el('button','btn','Back to the top');top.type='button';top.addEventListener('click',()=>{stopAuto();scrollToY(0);});
+  tail.append(top);sheet.append(tail);
+  lines=[...sheet.querySelectorAll('.ln,.lab,.tabln')];
+  if(keepPlace){sheet.scrollTop=ratio*sheet.scrollHeight;auto.pos=sheet.scrollTop;}
+  updateChrome();
+}
+function updateChrome(){
+  const m=cur.parsed.meta;
+  const sound=mod(cur.keyRoot+cur.songCapo+cur.t),shape=mod(sound-cur.c);
+  const sName=pretty(keyName(sound,cur.keyMinor)),shName=pretty(keyName(shape,cur.keyMinor));
+  $('#rTitle').textContent=m.title||'Untitled song';
+  $('#rSub').textContent=cur.c?`Capo ${cur.c} · play ${shName} shapes · sounds in ${sName}`:`Key of ${sName}`+(m.artist?' · '+m.artist:'');
+  $('#keyLbl').textContent='Key '+sName;
+  $('#keySub').textContent=cur.c?`capo ${cur.c}`:(cur.lvl?(cur.lvl===1?'simpler':'basic'):'and chords');
+  const off=cur.t;
+  $('#tVal').innerHTML='';$('#tVal').append(sName,el('small',null,off?`${off>0?'+':'−'}${Math.abs(off)} semitone${Math.abs(off)>1?'s':''}`:'original key'));
+  $('#cVal').innerHTML='';$('#cVal').append(cur.c?`Capo ${cur.c}`:'No capo',el('small',null,`you play ${shName} shapes`));
+  $('#zVal').textContent=Math.round(data.scale*100)+'%';
+  document.querySelectorAll('.seg3 button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lvl===cur.lvl)));
+  $('#lvlNote').textContent=LEVEL_NOTES[cur.lvl];
+  const best=bestCapo(),btn=$('#best');
+  if(best.c===cur.c){btn.textContent='This capo already gives the easiest shapes';btn.setAttribute('aria-disabled','true');}
+  else{btn.textContent=best.c?`Easiest: capo ${best.c}, play ${pretty(keyName(mod(sound-best.c),cur.keyMinor))} shapes`:`Easiest: no capo, play ${sName} shapes`;btn.removeAttribute('aria-disabled');btn.dataset.capo=best.c;}
+  $('#delWrap').hidden=cur.sample||!!cur.stub;$('#delConfirm').hidden=true;$('#delBtn').hidden=false;
+  updatePlay();
+}
+function bestCapo(){
+  const raws=rawChords(cur.parsed),soundShift=cur.songCapo+cur.t;let best=null;
+  for(let c=0;c<=7;c++){
+    let score=c*0.01;const seen=new Set();
+    for(const raw of raws){const v=chordView(raw,soundShift-c,cur.lvl,false);if(!v||seen.has(v.name))continue;seen.add(v.name);score+=difficulty(v);}
+    if(!best||score<best.score)best={c,score};
+  }
+  return best;
+}
+
+/* ================= scrolling ================= */
+function scrollToY(y,flashEl){
+  sheet.scrollTo({top:Math.max(0,y),behavior:reduceMotion?'auto':'smooth'});
+  if(flashEl&&!reduceMotion){flashEl.classList.remove('flash');void flashEl.offsetWidth;flashEl.classList.add('flash');}
+}
+function lineH(){return parseFloat(getComputedStyle(sheet).fontSize)*2.6;}
+function forward(){
+  if(auto.on){auto.nudge+=lineH()*2;return;}
+  const top=sheet.scrollTop,target=top+sheet.clientHeight*0.72;let best=null;
+  for(const e of lines){const y=e.offsetTop;if(y>target)break;if(y>top+8)best=e;}
+  scrollToY(best?best.offsetTop-14:top+sheet.clientHeight*0.6,best);
+}
+function back(){
+  pulseZone();
+  if(auto.on){auto.nudge-=lineH()*2;return;}
+  const top=sheet.scrollTop,target=top-sheet.clientHeight*0.72;let best=null;
+  for(const e of lines){if(e.offsetTop>=target){best=e;break;}}
+  scrollToY(best&&best.offsetTop-14>40?best.offsetTop-14:0,null);
+}
+function pulseZone(){const z=$('#zone');z.classList.remove('pulse');void z.offsetWidth;z.classList.add('pulse');}
+
+const auto={on:false,count:0,pos:0,last:0,nudge:0,raf:0,timer:0};
+function endY(){const l=lines[lines.length-1];if(!l)return 1;return Math.max(1,l.offsetTop+l.offsetHeight-sheet.clientHeight*0.45);}
+function startAuto(){if(sheet.scrollTop<8){auto.count=3;countdown();}else run();}
+function countdown(){updatePlay();if(auto.count<=0){run();return;}auto.timer=setTimeout(()=>{auto.count--;countdown();},1000);}
+function run(){auto.count=0;auto.on=true;auto.pos=sheet.scrollTop;auto.last=performance.now();auto.nudge=0;updatePlay();requestWake();auto.raf=requestAnimationFrame(tick);}
+function tick(t){
+  if(!auto.on)return;
+  const dt=Math.min(0.1,(t-auto.last)/1000);auto.last=t;
+  const end=endY();let step=end/cur.dur*dt;
+  if(auto.nudge){const n=auto.nudge*Math.min(1,dt*7);auto.nudge-=n;step+=n;if(Math.abs(auto.nudge)<0.5)auto.nudge=0;}
+  auto.pos=Math.max(0,auto.pos+step);sheet.scrollTop=auto.pos;
+  if(auto.pos>=end){stopAuto();return;}
+  auto.raf=requestAnimationFrame(tick);
+}
+function stopAuto(){clearTimeout(auto.timer);cancelAnimationFrame(auto.raf);auto.on=false;auto.count=0;auto.nudge=0;if(cur)updatePlay();}
+sheet.addEventListener('scroll',()=>{if(auto.on&&Math.abs(sheet.scrollTop-auto.pos)>6)auto.pos=sheet.scrollTop;},{passive:true});
+const ICON_PLAY='<path d="M4 2.5v11l9-5.5z" fill="currentColor"/>',ICON_PAUSE='<rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/>';
+function updatePlay(){
+  const running=auto.on||auto.count>0;
+  $('#playIcon').innerHTML=running?ICON_PAUSE:ICON_PLAY;
+  $('#playLbl').textContent=auto.count>0?`Starts in ${auto.count}`:auto.on?'Pause':'Auto-scroll';
+  $('#playSub').textContent=fmt(cur.dur)+' song';
+  $('#playBtn').setAttribute('aria-pressed',String(running));
+  $('#zoneLbl').textContent=auto.on?'Tap here to nudge back':'Tap here to go back';
+}
+
+/* ================= wake lock ================= */
+let wake=null;
+async function requestWake(){try{if('wakeLock' in navigator&&!wake&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;});}}catch(e){wake=null;}}
+function releaseWake(){try{if(wake)wake.release();}catch(e){}wake=null;}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('#reader').hidden)requestWake();});
+
+/* ================= panels ================= */
+function openPanel(id){closePanels();$('#scrim').hidden=false;$(id).hidden=false;const f=$(id).querySelector('[data-close]');if(f)f.focus();}
+function closePanels(){$('#scrim').hidden=true;$('#tools').hidden=true;$('#chordPanel').hidden=true;}
+function anyPanel(){return !$('#tools').hidden||!$('#chordPanel').hidden;}
+$('#scrim').addEventListener('click',closePanels);
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
+function openChord(raw){
+  const v=chordView(raw,cur.shift,cur.lvl,cur.flats);if(!v)return;
+  const {frets,shownCls}=shapeFor(v);
+  $('#cpName').textContent=pretty(v.name);
+  $('#cpDiagram').innerHTML=diagram(frets);
+  const info=$('#cpInfo');info.textContent='';
+  const notes=[];
+  const b=barreOf(frets);
+  notes.push(b?`Barre chord: lay one finger across fret ${b.fret}.`:(frets.some(f=>f===0)?'Open chord: the circled strings ring open.':'Fretted shape.'));
+  const muted=frets.filter(f=>f<0).length;if(muted)notes.push(`Don't play the string${muted>1?'s':''} marked ×.`);
+  if(cur.lvl){const orig=chordView(raw,cur.shift,0,cur.flats);if(orig&&orig.name!==v.name)notes.push(`Written as ${pretty(orig.name)}.`);}
+  const norm=v.suf.replace(/^min/,'m').replace(/^-/,'m').replace(/M7|Δ/,'maj7');
+  if(norm!==v.cls||shownCls!==v.cls)notes.push(`Close shape: this diagram plays ${pretty((cur.flats?FLAT:SHARP)[v.root]+shownCls)}, which leaves out the extra note in ${pretty(v.name.split('/')[0])}.`);
+  if(v.bass!=null)notes.push(`Bass note ${pretty((cur.flats?FLAT:SHARP)[v.bass])}: let it ring on a low string if you can.`);
+  for(const n of notes)info.append(el('p','note',n));
+  openPanel('#chordPanel');
+}
+
+/* ================= reader events ================= */
+sheet.addEventListener('click',e=>{
+  const c=e.target.closest('[data-chord]');
+  if(c){openChord(c.dataset.chord);return;}
+  if(e.target.closest('button,a,.strip,.song-head .sm'))return;
+  const r=sheet.getBoundingClientRect();
+  if(e.clientY-r.top<r.height*0.22)back();else forward();
+});
+$('#playBtn').addEventListener('click',()=>{(auto.on||auto.count)?stopAuto():startAuto();});
+$('#slower').addEventListener('click',()=>{cur.dur=Math.min(900,cur.dur+10);persist();updatePlay();refreshDurChip();});
+$('#faster').addEventListener('click',()=>{cur.dur=Math.max(30,cur.dur-10);persist();updatePlay();refreshDurChip();});
+function refreshDurChip(){const chips=sheet.querySelectorAll('.song-head .chip');chips.forEach(ch=>{if(/^\d+:\d\d$/.test(ch.textContent))ch.textContent=fmt(cur.dur);});}
+$('#keyBtn').addEventListener('click',()=>openPanel('#tools'));
+$('#toLib').addEventListener('click',()=>show('library'));
+$('#tDown').addEventListener('click',()=>{cur.t=Math.max(-11,cur.t-1);persist();renderSong(true);});
+$('#tUp').addEventListener('click',()=>{cur.t=Math.min(11,cur.t+1);persist();renderSong(true);});
+$('#cDown').addEventListener('click',()=>{cur.c=Math.max(0,cur.c-1);persist();renderSong(true);});
+$('#cUp').addEventListener('click',()=>{cur.c=Math.min(9,cur.c+1);persist();renderSong(true);});
+$('#best').addEventListener('click',e=>{if(e.currentTarget.getAttribute('aria-disabled')==='true')return;cur.c=+e.currentTarget.dataset.capo;persist();renderSong(true);});
+document.querySelectorAll('.seg3 button').forEach(b=>b.addEventListener('click',()=>{cur.lvl=+b.dataset.lvl;persist();renderSong(true);}));
+function setScale(s){data.scale=Math.round(Math.min(1.8,Math.max(0.75,s))*20)/20;document.documentElement.style.setProperty('--scale',data.scale);save();}
+$('#zDown').addEventListener('click',()=>{setScale(data.scale-0.1);renderSong(true);});
+$('#zUp').addEventListener('click',()=>{setScale(data.scale+0.1);renderSong(true);});
+$('#delBtn').addEventListener('click',()=>{$('#delBtn').hidden=true;$('#delConfirm').hidden=false;});
+$('#delNo').addEventListener('click',()=>{$('#delBtn').hidden=false;$('#delConfirm').hidden=true;});
+$('#delYes').addEventListener('click',()=>{
+  data.songs=data.songs.filter(s=>s.id!==cur.id);delete data.per[cur.id];parsedCache.delete(cur.id);
+  if(data.last===cur.id)data.last=null;save();closePanels();show('library');
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&anyPanel()){closePanels();return;}
+  if($('#reader').hidden||anyPanel())return;
+  if(e.target.closest&&e.target.closest('input,textarea'))return;
+  if(['PageDown','ArrowDown','ArrowRight'].includes(e.key)){e.preventDefault();forward();}
+  else if(['PageUp','ArrowUp','ArrowLeft'].includes(e.key)){e.preventDefault();back();}
+});
+
+/* ================= library ================= */
+const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const rank=s=>s.sample?3:s.stub?(s.found?1:4):0;
+function show(v){
+  $('#reader').hidden=v!=='reader';$('#library').hidden=v!=='library';
+  if(v==='library'){stopAuto();releaseWake();renderLibrary();}
+}
+function renderLibrary(){
+  const q=fold($('#q').value.trim()),list=$('#list');list.textContent='';
+  const rows=allSongs().map(s=>({s,p:parsedOf(s)}))
+    .filter(({p})=>!q||fold((p.meta.title||'')+' '+(p.meta.artist||'')).includes(q))
+    .sort((a,b)=>((data.per[b.s.id]||{}).opened||0)-((data.per[a.s.id]||{}).opened||0)||rank(a.s)-rank(b.s)||(a.p.meta.title||'').localeCompare(b.p.meta.title||''));
+  if(!rows.length){list.append(el('li','empty',q?`No songs match “${$('#q').value.trim()}”.`:'No songs yet. Add your first one below.'));return;}
+  for(const {s,p} of rows){
+    const li=el('li'),b=el('button','item');b.type='button';
+    const t=el('b',null,p.meta.title||'Untitled song');
+    const badge=s.sample?'Example':s.stub?(s.found?'Chords only':'No sheet found'):'';
+    if(badge)t.append(el('span','ex',badge));
+    const k=songKey(p);const chords=rawChords(p).slice(0,4).map(r=>{const v=chordView(r,0,0,prefersFlats(k.root,k.minor));return v?pretty(v.name):r;});
+    const ks=el('span','ks',chords.length?chords.join(' '):'no chords yet');if(!chords.length)ks.style.color='var(--muted)';
+    b.append(t,ks,el('span','by',p.meta.artist||'Unknown artist'));
+    b.addEventListener('click',()=>openSong(s.id));li.append(b);list.append(li);
+  }
+}
+$('#q').addEventListener('input',renderLibrary);
+
+let lastImport=null,titleTouched=false,artistTouched=false,replaceId=null;
+$('#addBtn').addEventListener('click',()=>{$('#addPanel').hidden=false;$('#addBtn').hidden=true;$('#paste').focus();});
+$('#aCancel').addEventListener('click',()=>{const back=replaceId;resetAdd();if(back)openSong(back);});
+function resetAdd(){$('#paste').value='';$('#nTitle').value='';$('#nArtist').value='';$('#nDur').value='3:30';$('#aSum').textContent='';$('#aPrev').hidden=true;$('#aErr').hidden=true;$('#addPanel').hidden=true;$('#addBtn').hidden=false;lastImport=null;titleTouched=artistTouched=false;replaceId=null;$('#addTitle').textContent='Add a song';}
+function startReplace(){
+  const m=cur.parsed.meta,id=cur.id,dur=cur.dur;
+  show('library');resetAdd();replaceId=id;
+  $('#addTitle').textContent='Paste the chord version';
+  $('#nTitle').value=m.title||'';$('#nArtist').value=m.artist||'';$('#nDur').value=fmt(dur);titleTouched=artistTouched=true;
+  $('#addPanel').hidden=false;$('#addBtn').hidden=true;
+  $('#addPanel').scrollIntoView({block:'start'});$('#paste').focus();
+}
+$('#nTitle').addEventListener('input',()=>{titleTouched=true;});
+$('#nArtist').addEventListener('input',()=>{artistTouched=true;});
+$('#paste').addEventListener('input',analyse);
+function analyse(){
+  const raw=$('#paste').value;$('#aErr').hidden=true;
+  if(!raw.trim()){lastImport=null;$('#aSum').textContent='';$('#aPrev').hidden=true;return;}
+  const r=toChordPro(raw);lastImport=r;
+  if(!titleTouched)$('#nTitle').value=r.title;
+  if(!artistTouched)$('#nArtist').value=r.artist;
+  const parsed=parseSong(r.text),chords=rawChords(parsed);
+  const k=songKey(parsed),flats=prefersFlats(k.root,k.minor);
+  const target=replaceId&&allSongs().find(s=>s.id===replaceId);
+  r.keep=target&&!chords.length?{chords:rawChords(parsedOf(target)),meta:parsedOf(target).meta}:null;
+  if(r.keep&&!r.keep.chords.length)r.keep=null;
+  $('#aSum').textContent=r.keep
+    ?'These are words only, so there is no way to know which word each chord belongs to. Copy the song from its chord page instead, where the chords sit above the words. If you save this anyway, the chord list stays at the top and the words go underneath without chords.'
+    :chords.length
+    ?`Found ${r.merged} line${r.merged===1?'':'s'} with chords and ${chords.length} different chord${chords.length===1?'':'s'}: ${chords.slice(0,10).map(c=>{const v=chordView(c,0,0,flats);return v?pretty(v.name):c;}).join(', ')}${chords.length>10?' and more':''}.${r.capo?` Capo ${r.capo} noted.`:''} Preview:`
+    :'No chords found yet. Chords need to sit on their own line above the words, or inside brackets like [G].';
+  const prev=$('#aPrev');prev.textContent='';
+  renderBlocks(prev,parsed.blocks,{shift:0,lvl:0,flats,interactive:false,limit:16});
+  prev.hidden=!parsed.blocks.length;
+}
+$('#aSave').addEventListener('click',()=>{
+  const err=$('#aErr');
+  if(!lastImport||!lastImport.text){err.textContent='Paste a song into the box first.';err.hidden=false;return;}
+  const dur=parseDur($('#nDur').value);
+  if(!dur){err.textContent='Write the song length as minutes and seconds, like 3:30.';err.hidden=false;return;}
+  const title=$('#nTitle').value.trim()||'Untitled song',artist=$('#nArtist').value.trim();
+  const keep=lastImport.keep;
+  const capo=keep?(keep.meta.capo||0):lastImport.capo;
+  const head=[`{title: ${title}}`];if(artist)head.push(`{artist: ${artist}}`);head.push(`{duration: ${fmt(dur)}}`);
+  if(keep&&keep.meta.key)head.push(`{key: ${keep.meta.key}}`);
+  if(capo)head.push(`{capo: ${capo}}`);
+  const body=(keep?`{c: Chords used}\n${keep.chords.map(c=>'['+c+']').join(' ')}\n\n`:'')+lastImport.text;
+  const text=head.join('\n')+'\n\n'+body;
+  const id=replaceId||('u'+Date.now().toString(36));
+  const existing=data.songs.find(s=>s.id===id);
+  if(existing)existing.text=text;else data.songs.unshift({id,text,added:Date.now()});
+  parsedCache.delete(id);
+  if(data.per[id]){delete data.per[id].c;data.per[id].dur=dur;}
+  save();resetAdd();openSong(id);
+});
+
+/* ================= backup: copy or file out, paste or file in ================= */
+const songWord=n=>n+' song'+(n===1?'':'s');
+function backupText(){return JSON.stringify({app:'laulik',v:1,saved:new Date().toISOString(),songs:data.songs,per:data.per,scale:data.scale});}
+function bkSay(t,bad){const m=$('#bkMsg');m.textContent=t;m.style.color=bad?'var(--danger)':'';}
+$('#bkCopy').addEventListener('click',async()=>{
+  const t=backupText(),box=$('#bkText');box.value=t;let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true;}catch(e){}
+  if(!ok){box.focus();box.select();try{ok=document.execCommand('copy');}catch(e){}}
+  bkSay(ok?`Copied ${songWord(data.songs.length)}. In the other Laulik, paste it into this box and tap Restore from the box.`:'The backup is in the box below. Select all of it and copy it.');
+});
+$('#bkSave').addEventListener('click',()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));
+  a.download='laulik-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  bkSay(`Saved ${songWord(data.songs.length)} to a file. If no file appeared, use Copy backup instead.`);
+});
+function restore(txt){
+  let b=null;try{b=JSON.parse(txt);}catch(e){}
+  if(!b||b.app!=='laulik'||!Array.isArray(b.songs)){bkSay('That is not a Laulik backup. Copy the whole backup text and try again.',true);return;}
+  let added=0,updated=0;
+  for(const s of b.songs){
+    if(!s||typeof s.id!=='string'||typeof s.text!=='string')continue;
+    const ex=data.songs.find(x=>x.id===s.id);
+    if(ex){if(ex.text!==s.text){ex.text=s.text;updated++;}}
+    else{data.songs.push({id:s.id,text:s.text,added:s.added||Date.now()});added++;}
+    parsedCache.delete(s.id);
+  }
+  if(b.per&&typeof b.per==='object')for(const [id,p] of Object.entries(b.per))if(p&&typeof p==='object')data.per[id]=Object.assign({},data.per[id],p);
+  save();$('#bkText').value='';renderLibrary();
+  bkSay(added||updated?`Restored: ${songWord(added)} added${updated?`, ${updated} updated`:''}.`:'Nothing new: every song in this backup is already here.');
+}
+$('#bkRestore').addEventListener('click',()=>{const t=$('#bkText').value.trim();if(!t){bkSay('Paste a backup into the box first.',true);return;}restore(t);});
+$('#bkFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;restore(await f.text());e.target.value='';});
+
+/* ================= start ================= */
+document.documentElement.style.setProperty('--scale',data.scale||1);
+openSong(data.last||'ex-grace');
+})();
+</script>
+
+<script>
+if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
