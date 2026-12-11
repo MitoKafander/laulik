@@ -72,6 +72,17 @@ button,input,textarea{font:inherit;color:inherit}
 .filters button{flex:0 0 auto;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:999px;background:var(--surface);font-size:16px;cursor:pointer;white-space:nowrap}
 .filters .note{white-space:normal;margin:2px 0 4px}
 .filters .note svg{width:17px;height:17px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.searchrow{display:flex;gap:8px}
+.searchrow .field{flex:1;min-width:0;width:auto}
+.markbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:0 14px}
+.markbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.markbtn[aria-pressed="true"]{background:var(--chord);border-color:var(--chord);color:var(--on-chord)}
+.markbar{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:8px;margin:0 -16px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--rule)}
+.markhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.markhead .note{margin:0}
+.markhead .btn{min-height:40px;flex:0 0 auto}
+.filters button.word{font-size:14px;font-weight:700}
+.item.on{background:var(--chord-wash)}
 .filters button small{color:var(--muted);font-size:12px;margin-left:5px;font-variant-numeric:tabular-nums}
 .filters button[aria-pressed="true"]{background:var(--chord);border-color:var(--chord);color:var(--on-chord)}
 .filters button[aria-pressed="true"] small{color:inherit}
@@ -242,7 +253,14 @@ label.btn{display:inline-flex;align-items:center}
       <h1 class="brand">Laulik</h1>
       <p class="tag">Your songs, with the chords above the words.</p>
     </header>
-    <input id="q" class="field" type="search" placeholder="Search songs, artists or marks" autocomplete="off" aria-label="Search songs">
+    <div class="searchrow">
+      <input id="q" class="field" type="search" placeholder="Search songs, artists or marks" autocomplete="off" aria-label="Search songs">
+      <button id="markMode" class="btn markbtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.6 8.6-8.7 8.7z"/><circle cx="8" cy="8" r="1.6"/></svg>Mark</button>
+    </div>
+    <div id="markBar" class="markbar" hidden>
+      <div class="markhead"><p id="markNote" class="note"></p><button id="markDone" class="btn primary" type="button">Done</button></div>
+      <div id="markPick" class="filters" role="group" aria-label="Mark to give"></div>
+    </div>
     <div id="filters" class="filters" role="group" aria-label="Show songs with this mark" hidden></div>
     <ul id="list" class="list"></ul>
     <button id="addBtn" class="btn primary wide" type="button">Add a song</button>
@@ -979,7 +997,8 @@ function renderLibrary(){
     const k=songKey(p);const chords=rawChords(p).slice(0,4).map(r=>{const v=chordView(r,0,0,prefersFlats(k.root,k.minor));return v?pretty(v.name):r;});
     const ks=el('span','ks',chords.length?chords.join(' '):'no chords yet');if(!chords.length)ks.style.color='var(--muted)';
     b.append(t,ks,el('span','by',p.meta.artist||'Unknown artist'));
-    b.addEventListener('click',()=>openSong(s.id));li.append(b);list.append(li);
+    if(markMode&&tagsOf(s.id).includes(armed))b.classList.add('on');
+    b.addEventListener('click',()=>{if(markMode){setTagOn(s.id,armed,!tagsOf(s.id).includes(armed));renderLibrary();return;}openSong(s.id);});li.append(b);list.append(li);
   }
 }
 $('#q').addEventListener('input',renderLibrary);
@@ -1046,16 +1065,35 @@ const TAG_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V4
 function tagsOf(id){const p=data.per[id];return (p&&Array.isArray(p.tags))?p.tags:[];}
 function tagsInUse(){const n=new Map();for(const s of allSongs())for(const t of tagsOf(s.id))n.set(t,(n.get(t)||0)+1);return n;}
 const isWord=t=>/[A-Za-z0-9À-ž]/.test(t);
-function setTag(t,on){const p=data.per[cur.id]||(data.per[cur.id]={});const a=tagsOf(cur.id).filter(x=>x!==t);if(on)a.push(t);if(a.length)p.tags=a;else delete p.tags;save();}
+function setTagOn(id,t,on){const p=data.per[id]||(data.per[id]={});const a=tagsOf(id).filter(x=>x!==t);
+  if(on){a.push(t);data.recentTags=[t,...(data.recentTags||[]).filter(x=>x!==t)].slice(0,8);}
+  if(a.length)p.tags=a;else delete p.tags;save();}
+function setTag(t,on){setTagOn(cur.id,t,on);}
+/* recent marks first, then the presets, then any other mark in use; fixed while a picker is open so buttons don't jump */
+function tagOrder(){const out=[],add=t=>{if(t&&!out.includes(t))out.push(t);};(data.recentTags||[]).forEach(add);PRESET_TAGS.forEach(add);for(const t of tagsInUse().keys())add(t);return out;}
+let pickOrder=[];
 function renderTagPick(){
   const box=$('#tagPick'),mine=tagsOf(cur.id);box.textContent='';
-  const list=[...PRESET_TAGS];for(const t of tagsInUse().keys())if(!list.includes(t))list.push(t);
-  for(const t of list){const b=el('button',isWord(t)?'word':null,t);b.type='button';b.setAttribute('aria-pressed',String(mine.includes(t)));
+  for(const t of pickOrder){const b=el('button',isWord(t)?'word':null,t);b.type='button';b.setAttribute('aria-pressed',String(mine.includes(t)));
     b.addEventListener('click',()=>{setTag(t,!tagsOf(cur.id).includes(t));renderTagPick();updateTags();});box.append(b);}
 }
 function updateTags(){const m=tagsOf(cur.id),sh=$('#tagShow');if(m.length){sh.className='tg';sh.textContent=m.join(' ');}else{sh.className='';sh.innerHTML=TAG_ICON;}$('#tagBtn').setAttribute('aria-label',m.length?'Marks: '+m.join(' '):'Add a mark');}
-function addOwnTag(){const v=$('#tagNew').value.trim().slice(0,16);if(!v)return;setTag(v,true);$('#tagNew').value='';renderTagPick();updateTags();}
-$('#tagBtn').addEventListener('click',()=>{renderTagPick();openPanel('#tagPanel');});
+function addOwnTag(){const v=$('#tagNew').value.trim().slice(0,16);if(!v)return;if(!pickOrder.includes(v))pickOrder.push(v);setTag(v,true);$('#tagNew').value='';renderTagPick();updateTags();}
+$('#tagBtn').addEventListener('click',()=>{pickOrder=tagOrder();renderTagPick();openPanel('#tagPanel');});
+/* mark mode: pick a mark, then tap songs in the list to give it or take it off */
+let markMode=false,armed=null,markOrder=[];
+function renderMarkBar(){
+  const box=$('#markPick');box.textContent='';
+  for(const t of markOrder){const b=el('button',isWord(t)?'word':null,t);b.type='button';b.setAttribute('aria-pressed',String(t===armed));
+    b.addEventListener('click',()=>{armed=t;renderMarkBar();renderLibrary();});box.append(b);}
+  const own=el('button','word','+ Your own');own.type='button';
+  own.addEventListener('click',()=>{const v=(prompt('Your own mark: any emoji or word')||'').trim().slice(0,16);if(!v)return;if(!markOrder.includes(v))markOrder.unshift(v);armed=v;renderMarkBar();renderLibrary();});
+  box.append(own);
+  $('#markNote').textContent=`Tap songs to give them ${armed}. Tap again to take it off.`;
+}
+function setMarkMode(on){markMode=on;$('#markBar').hidden=!on;$('#markMode').setAttribute('aria-pressed',String(on));if(on){markOrder=tagOrder();armed=markOrder[0];renderMarkBar();}renderLibrary();}
+$('#markMode').addEventListener('click',()=>setMarkMode(!markMode));
+$('#markDone').addEventListener('click',()=>setMarkMode(false));
 $('#tagAdd').addEventListener('click',addOwnTag);
 $('#tagNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addOwnTag();}});
 function renderFilters(){
