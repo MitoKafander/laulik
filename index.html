@@ -84,6 +84,8 @@ button,input,textarea{font:inherit;color:inherit}
 .filters button.word{font-size:14px;font-weight:700}
 .item.on{background:var(--chord-wash)}
 .filters button small{color:var(--muted);font-size:12px;margin-left:5px;font-variant-numeric:tabular-nums}
+.filters button.em{min-height:46px;padding:0 14px;font-size:26px;line-height:1}
+.filters button.em small{font-size:14px;margin-left:7px;vertical-align:3px}
 .filters button[aria-pressed="true"]{background:var(--chord);border-color:var(--chord);color:var(--on-chord)}
 .filters button[aria-pressed="true"] small{color:inherit}
 .marks{margin-right:.4em;font-weight:400;letter-spacing:.08em}
@@ -1084,7 +1086,7 @@ $('#tagBtn').addEventListener('click',()=>{pickOrder=tagOrder();renderTagPick();
 let markMode=false,armed=null,markOrder=[];
 function renderMarkBar(){
   const box=$('#markPick');box.textContent='';
-  for(const t of markOrder){const b=el('button',isWord(t)?'word':null,t);b.type='button';b.setAttribute('aria-pressed',String(t===armed));
+  for(const t of markOrder){const b=el('button',isWord(t)?'word':'em',t);b.type='button';b.setAttribute('aria-pressed',String(t===armed));
     b.addEventListener('click',()=>{armed=t;renderMarkBar();renderLibrary();});box.append(b);}
   const own=el('button','word','+ Your own');own.type='button';
   own.addEventListener('click',()=>{const v=(prompt('Your own mark: any emoji or word')||'').trim().slice(0,16);if(!v)return;if(!markOrder.includes(v))markOrder.unshift(v);armed=v;renderMarkBar();renderLibrary();});
@@ -1101,7 +1103,7 @@ function renderFilters(){
   if(data.tagFilter&&!used.has(data.tagFilter))data.tagFilter=null;
   box.hidden=false;
   if(!used.size){const n=el('p','note','No marks yet. Open a song, tap ');const i=el('span');i.innerHTML=TAG_ICON;n.append(i,' at the top right and pick ⭐, 🔥, a colour or your own. Then tap a mark here to see those songs.');box.append(n);return;}
-  const chip=(label,val,count)=>{const b=el('button',null,label);b.type='button';b.setAttribute('aria-pressed',String((data.tagFilter||null)===val));
+  const chip=(label,val,count)=>{const b=el('button',val&&!isWord(val)?'em':null,label);b.type='button';b.setAttribute('aria-pressed',String((data.tagFilter||null)===val));
     if(count!=null)b.append(el('small',null,String(count)));
     b.addEventListener('click',()=>{data.tagFilter=data.tagFilter===val?null:val;save();renderLibrary();});box.append(b);};
   chip('All songs',null,null);
